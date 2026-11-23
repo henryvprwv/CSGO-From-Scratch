@@ -5,6 +5,8 @@
 #include <Volvo/Interfaces/IEngineTrace.h>
 #include <Core/Interfaces/Interfaces.h>
 #include <iostream>
+#include <numbers>
+#include <algorithm>
 
 Movement* GetMovement()
 {
@@ -18,6 +20,7 @@ void Movement::OnCreateMove(CUserCmd* Cmd)
 	this->BunnyHop(Cmd);
 	this->FastLadder(Cmd);
 	this->LadderBounce(Cmd);
+	this->QuickStop(Cmd, false);
 }
 
 void Movement::BunnyHop(CUserCmd* Cmd)
@@ -103,4 +106,42 @@ void Movement::LadderBounce(CUserCmd* Cmd)
 
 	if ((pLocal->GetFlags() & FL_ONGROUND) && (pLocal->GetMoveType() == MOVETYPE_LADDER))
 		Cmd->Buttons |= IN_JUMP;
+}
+
+void Movement::QuickStop(CUserCmd* Cmd, bool ShouldStopNow)
+{
+	if (Cmd->Buttons & IN_JUMP) return; // fucks with bhop a lil otherwise
+
+	auto pLocal = CEntity::GetLocalPlayer();
+
+	auto Movetype = pLocal->GetMoveType();
+
+	if (Movetype == MOVETYPE_LADDER || Movetype == MOVETYPE_NOCLIP) return;
+
+	if (!ShouldStopNow)
+		if (Cmd->Buttons & (IN_MOVELEFT | IN_MOVERIGHT | IN_FORWARD | IN_BACK)) return;
+		else
+			Cmd->Buttons &= ~(IN_MOVELEFT | IN_MOVERIGHT | IN_FORWARD | IN_BACK);
+
+	if (!(pLocal->GetFlags() & FL_ONGROUND)) return;
+
+	auto Velocity = pLocal->GetVelocity();
+	auto Speed = pLocal->GetSpeed();
+
+	Vector Direction = Velocity.ToAngle();
+	Direction.Y -= Cmd->ViewAngles.Y;
+
+	Vector FinalDir;
+	FinalDir.X = std::cos(Direction.X * (std::numbers::pi_v<float> / 180.0f)) *
+		std::cos(Direction.Y * (std::numbers::pi_v<float> / 180.0f));
+	FinalDir.Y = std::cos(Direction.X * (std::numbers::pi_v<float> / 180.0f)) *
+		std::sin(Direction.Y * (std::numbers::pi_v<float> / 180.0f));
+
+	FinalDir = FinalDir * -Speed;
+
+	FinalDir.X = std::clamp(FinalDir.X, -450.0f, 450.0f);
+	FinalDir.Y = std::clamp(FinalDir.Y, -450.0f, 450.0f);
+
+	Cmd->ForwardMove = FinalDir.X;
+	Cmd->SideMove = -FinalDir.Y;
 }

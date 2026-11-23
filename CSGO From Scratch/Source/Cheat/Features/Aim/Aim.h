@@ -8,7 +8,7 @@ public:
 	void OnCreateMove(CUserCmd* Cmd);
 private:
 	void TriggerBot(CUserCmd* Cmd);
-	void AimBot(CUserCmd* Cmd);
+	void RecoilControl(CUserCmd* Cmd);
 };
 
 Aim* GetAim();

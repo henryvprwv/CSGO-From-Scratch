@@ -7,11 +7,13 @@
 #include <Core/Interfaces/Interfaces.h>
 #include <Core/Hooks/HookManager.h>
 #include <Core/NetVars/NetVars.h>
+#include <Other/Events/Events.h>
 #include <Volvo/Classes/CEntity.h>
 
 #include <Features/Movement/Movement.h>
 #include <Features/Aim/Aim.h>
 #include <Features/Visuals/Visuals.h>
+#include <Features/Misc/Misc.h>
 
 CheatManager* GetCheatManager()
 {
@@ -31,8 +33,13 @@ bool CheatManager::OnInit()
 	freopen_s(&Stream, "CONIN$", "r", stdin);
 
 	if (!GetInterfaces()->Setup()) return false;
+	std::cout << "[Interfaces] Success\n";
 	GetNetVars()->Setup();
+	std::cout << "[NetVars] Dumped " << std::dec << GetNetVars()->Data.size() << " NetVars\n";
 	if (!GetHookManager()->OnInit()) return false;
+	std::cout << "[Hooks] Success\n";
+	if (!GetEvents()->OnInit()) return false;
+	std::cout << "[Events] Success\n";
 
 	return true;
 }
@@ -40,6 +47,7 @@ bool CheatManager::OnInit()
 void CheatManager::OnShutdown()
 {
 	GetHookManager()->OnShutdown();
+	GetEvents()->OnShutdown();
 
 	fclose(stdin);
 	fclose(stdout);
@@ -63,5 +71,6 @@ void CheatManager::OnPaintTraverse(int VGUIPannel)
 	if (VGUIPannel == GetInterfaces()->EngineVGUI->GetPanel(PANEL_TOOLS))
 	{
 		GetVisuals()->OnPaintTraverse();
+		GetMisc()->DrawBulletTracers();
 	}
 }

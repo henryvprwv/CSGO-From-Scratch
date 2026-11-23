@@ -9,6 +9,9 @@
 #include <Volvo/Interfaces/IVDebugOverlay.h>
 #include <Volvo/Interfaces/IPanel.h>
 #include <Volvo/Interfaces/IEngineVGui.h>
+#include <Volvo/Interfaces/ICvar.h>
+#include <Volvo/Interfaces/IGameEvent.h>
+#include <Volvo/Interfaces/CGlobalVarsBase.h>
 
 class Interfaces
 {
@@ -24,6 +27,9 @@ public:
 	IVDebugOverlay* DebugOverlay = nullptr;
 	IPanel* Panel = nullptr;
 	IEngineVGui* EngineVGUI = nullptr;
+	ICvar* ConVar = nullptr;
+	IGameEventManager2* EventManager = nullptr;
+	CGlobalVarsBase* GlobalVars = nullptr;
 };
 
 Interfaces* GetInterfaces();

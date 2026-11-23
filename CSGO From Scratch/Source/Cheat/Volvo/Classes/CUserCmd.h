@@ -45,7 +45,7 @@ public:
 	Vector	ViewAngles;
 	Vector	AimDirection;
 	float	ForwardMove;
-	float	SideMode; //aka LeftMove
+	float	SideMove; //aka LeftMove
 	float	UpMove;
 	int		Buttons;
 	char    Impulse;

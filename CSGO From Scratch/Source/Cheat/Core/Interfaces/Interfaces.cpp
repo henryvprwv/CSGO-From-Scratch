@@ -79,5 +79,32 @@ bool Interfaces::Setup()
 	EngineVGUI = GetInterface<IEngineVGui>("VEngineVGui001", "engine.dll");
 	if (!EngineVGUI) return false;
 
+	ConVar = GetInterface<ICvar>("VEngineCvar007", "vstdlib.dll");
+	if (!ConVar) return false;
+
+	EventManager = GetInterface<IGameEventManager2>("GAMEEVENTSMANAGER002", "engine.dll");
+	if (!EventManager) return false;
+
+	GlobalVars = **reinterpret_cast<CGlobalVarsBase***>((*reinterpret_cast<uintptr_t**>(Client))[11] + 10);
+	if (!GlobalVars) return false;
+
+	/*
+	https://github.com/ValveSoftware/source-sdk-2013/blob/e1f1fd42271805072f052051c26c21caa2c87b04/src/game/client/cdll_client_int.cpp#L628
+	https://github.com/ValveSoftware/source-sdk-2013/blob/e1f1fd42271805072f052051c26c21caa2c87b04/src/game/client/cdll_client_int.cpp#L1294-L1296
+	.text:10260740                                                 HudUpdate       proc near               ; DATA XREF: .rdata:10BBF950↓o [Index 11 of CHLClient]
+	.text:10260740
+	.text:10260740                                                 var_48          = dword ptr -48h
+	.text:10260740                                                 var_C           = dword ptr -0Ch
+	.text:10260740                                                 var_8           = dword ptr -8
+	.text:10260740                                                 var_4           = dword ptr -4
+	.text:10260740                                                 arg_0           = byte ptr  8
+	.text:10260740
+	.text:10260740 55                                                              push    ebp
+	.text:10260741 8B EC                                                           mov     ebp, esp
+	.text:10260743 83 E4 C0                                                        and     esp, 0FFFFFFC0h
+	.text:10260746 83 EC 3C                                                        sub     esp, 3Ch
+	.text:10260749 A1 E0 F8 DA 10                                                  mov     eax, off_10DAF8E0 // 10 bytes are infront of our 4 byte pointer this time
+	*/
+
 	return true;
 }

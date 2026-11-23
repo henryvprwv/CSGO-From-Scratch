@@ -8,6 +8,7 @@ class Movement
 {
 public:
 	void OnCreateMove(CUserCmd* Cmd);
+	void QuickStop(CUserCmd* Cmd, bool ShouldStopNow);
 
 private:
 	void BunnyHop(CUserCmd* Cmd);

@@ -176,8 +176,10 @@
     <ClCompile Include="Source\Cheat\Core\Interfaces\Interfaces.cpp" />
     <ClCompile Include="Source\Cheat\Core\NetVars\NetVars.cpp" />
     <ClCompile Include="Source\Cheat\Features\Aim\Aim.cpp" />
+    <ClCompile Include="Source\Cheat\Features\Misc\Misc.cpp" />
     <ClCompile Include="Source\Cheat\Features\Movement\Movement.cpp" />
     <ClCompile Include="Source\Cheat\Features\Visuals\Visuals.cpp" />
+    <ClCompile Include="Source\Cheat\Other\Events\Events.cpp" />
     <ClCompile Include="Source\Cheat\Utility\Memory\Memory.cpp" />
     <ClCompile Include="Source\Cheat\Volvo\Classes\CEntity.cpp" />
     <ClCompile Include="Source\Cheat\Volvo\Interfaces\IEngineTrace.cpp" />
@@ -198,8 +200,10 @@
     <ClInclude Include="Source\Cheat\Core\Interfaces\Interfaces.h" />
     <ClInclude Include="Source\Cheat\Core\NetVars\NetVars.h" />
     <ClInclude Include="Source\Cheat\Features\Aim\Aim.h" />
+    <ClInclude Include="Source\Cheat\Features\Misc\Misc.h" />
     <ClInclude Include="Source\Cheat\Features\Movement\Movement.h" />
     <ClInclude Include="Source\Cheat\Features\Visuals\Visuals.h" />
+    <ClInclude Include="Source\Cheat\Other\Events\Events.h" />
     <ClInclude Include="Source\Cheat\Utility\Memory\FNV.h" />
     <ClInclude Include="Source\Cheat\Utility\Memory\Memory.h" />
     <ClInclude Include="Source\Cheat\Volvo\Classes\CClientClass.h" />
@@ -209,11 +213,15 @@
     <ClInclude Include="Source\Cheat\Volvo\Classes\bspflags.h" />
     <ClInclude Include="Source\Cheat\Volvo\Classes\Vector.h" />
     <ClInclude Include="Source\Cheat\Volvo\Classes\CEntity.h" />
+    <ClInclude Include="Source\Cheat\Volvo\Interfaces\CGlobalVarsBase.h" />
     <ClInclude Include="Source\Cheat\Volvo\Interfaces\ClientModeShared.h" />
+    <ClInclude Include="Source\Cheat\Volvo\Classes\Color.h" />
     <ClInclude Include="Source\Cheat\Volvo\Interfaces\IClientEntityList.h" />
     <ClInclude Include="Source\Cheat\Volvo\Interfaces\IBaseClientDLL.h" />
+    <ClInclude Include="Source\Cheat\Volvo\Interfaces\ICvar.h" />
     <ClInclude Include="Source\Cheat\Volvo\Interfaces\IEngineTrace.h" />
     <ClInclude Include="Source\Cheat\Volvo\Interfaces\IEngineVGui.h" />
+    <ClInclude Include="Source\Cheat\Volvo\Interfaces\IGameEvent.h" />
     <ClInclude Include="Source\Cheat\Volvo\Interfaces\IPanel.h" />
     <ClInclude Include="Source\Cheat\Volvo\Interfaces\ISurface.h" />
     <ClInclude Include="Source\Cheat\Volvo\Interfaces\IVDebugOverlay.h" />

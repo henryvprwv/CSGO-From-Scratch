@@ -14,4 +14,10 @@ struct matrix3x4_t
 		m_flMatVal[1][0] = m10;	m_flMatVal[1][1] = m11; m_flMatVal[1][2] = m12; m_flMatVal[1][3] = m13;
 		m_flMatVal[2][0] = m20;	m_flMatVal[2][1] = m21; m_flMatVal[2][2] = m22; m_flMatVal[2][3] = m23;
 	}
+
+	Vector GetOrigin(void) const
+	{
+		Vector vecRet(m_flMatVal[0][3], m_flMatVal[1][3], m_flMatVal[2][3]);
+		return vecRet;
+	}
 };

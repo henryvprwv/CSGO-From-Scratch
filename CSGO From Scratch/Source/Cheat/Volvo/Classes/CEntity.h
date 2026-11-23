@@ -4,6 +4,7 @@
 #include <Core/NetVars/NetVars.h>
 #include <Utility/Memory/Memory.h>
 #include <Volvo/Classes/Vector.h>
+#include <Volvo/Classes/Matrix3x4.h>
 
 class CEntity
 {
@@ -12,6 +13,8 @@ public:
 	NETVAR(GetFlags, "CBasePlayer->m_fFlags", int);
 	NETVAR(Immune, "CCSPlayer->m_bGunGameImmunity", bool);
 	NETVAR(GetVelocity, "CCSPlayer->m_vecVelocity[0]", Vector);
+	NETVAR(HealthShotExpTime, "CCSPlayer->m_flHealthShotBoostExpirationTime", float);
+	NETVAR(IsScoped, "CCSPlayer->m_bIsScoped", bool);
 
 	// weapon stuff:
 	NETVAR(GetClip, "CBaseCombatWeapon->m_iClip1", int)
@@ -19,6 +22,11 @@ public:
 	bool IsAlive()
 	{
 		return GetHealth() > 0;
+	}
+
+	constexpr bool SetupBones(matrix3x4_t* Out, std::int32_t Max, float CurrentTime) noexcept
+	{
+		return GetMemory()->Call<bool>(this + 0x4, 13, Out, Max, 0x000FFF00, CurrentTime);
 	}
 
 	constexpr std::int32_t GetIndex() noexcept

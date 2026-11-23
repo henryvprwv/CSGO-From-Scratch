@@ -18,6 +18,11 @@ public:
 		return GetMemory()->Call<bool>(this, 8, EntNum, pInfo);
 	}
 
+	constexpr std::int32_t GetPlayerForUserID(std::int32_t UserID) noexcept
+	{
+		return GetMemory()->Call<std::int32_t>(this, 9, UserID);
+	}
+
 	constexpr std::int32_t GetLocalPlayer() noexcept
 	{
 		return GetMemory()->Call<std::int32_t>(this, 12);

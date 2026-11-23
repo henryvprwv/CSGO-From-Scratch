@@ -1,10 +1,14 @@
 #pragma once
 
 #include <cmath>
+#include <numbers>
 
 struct Vector
 {
 	float X, Y, Z;
+
+	Vector() = default;
+	Vector(float x, float y, float z) : X(x), Y(y), Z(z) {}
 
     Vector operator + (const Vector& Other) const
     {
@@ -76,6 +80,20 @@ struct Vector
         if (Right) *Right = { -sr * sp * cy + cr * sy, -sr * sp * sy - cr * cy, -sr * cp };
         if (Up) *Up = { cr * sp * cy + sr * sy, cr * sp * sy - sr * cy, cr * cp };
     }
+
+    Vector ToAngle() const noexcept
+    {
+        return {
+            std::atan2(-Z, std::hypot(X, Y)) * (180.0f / std::numbers::pi_v<float>),
+            std::atan2(Y, X) * (180.0f / std::numbers::pi_v<float>),
+            0.0f
+        };
+    }
+
+    bool IsZero()
+    {
+        return X == 0.f && Y == 0.f && Z == 0.f;
+    }
 };
 
 // https://github.com/ValveSoftware/source-sdk-2013/blob/e1f1fd42271805072f052051c26c21caa2c87b04/src/public/mathlib/vector.h#L377-L408
@@ -83,7 +101,7 @@ struct Vector
 struct alignas(16) VectorAligned : Vector
 {
     VectorAligned() = default;
-    VectorAligned(const Vector& Other) : Vector(Other) {}
+    VectorAligned(const Vector& Other) : Vector(Other.X, Other.Y, Other.Z) {}
 
     VectorAligned& operator=(const Vector& Other)
     {

@@ -4,6 +4,9 @@
 #include <Volvo/Classes/CEntity.h>
 #include <Volvo/Interfaces/IEngineTrace.h>
 #include <Core/Interfaces/Interfaces.h>
+#include <Core/Config/Config.h>
+#include <Core/Config/Keybinds.h>
+#include <Features/Movement/QuickPeek.h>
 #include <iostream>
 #include <numbers>
 #include <algorithm>
@@ -16,11 +19,19 @@ Movement* GetMovement()
 
 void Movement::OnCreateMove(CUserCmd* Cmd)
 {
-	this->EdgeJump(Cmd);
-	this->BunnyHop(Cmd);
-	this->FastLadder(Cmd);
-	this->LadderBounce(Cmd);
-	this->QuickStop(Cmd, false);
+	const auto& Settings = GetConfig()->Movement;
+
+	using Keybinds::IsOn;
+	if (IsOn(Settings.EdgeJump, Settings.EdgeJumpBind)) this->EdgeJump(Cmd);
+	if (IsOn(Settings.BunnyHop, Settings.BunnyHopBind)) this->BunnyHop(Cmd);
+	if (IsOn(Settings.AutoStrafe != 0, Settings.AutoStrafeBind)) this->AutoStrafe(Cmd);
+	if (IsOn(Settings.FastLadder, Settings.FastLadderBind)) this->FastLadder(Cmd);
+	if (IsOn(Settings.LadderBounce, Settings.LadderBounceBind)) this->LadderBounce(Cmd);
+	if (IsOn(Settings.QuickStop, Settings.QuickStopBind)) this->QuickStop(Cmd, false);
+
+	// CCSGameMovement::CheckParameters copies IN_DUCK into IN_BULLRUSH and takes duck speed away
+	// whenever that bit changes between commands. Keeping it set means it never changes.
+	if (IsOn(Settings.InfiniteDuck, Settings.InfiniteDuckBind)) Cmd->Buttons |= IN_BULLRUSH;
 }
 
 void Movement::BunnyHop(CUserCmd* Cmd)
@@ -31,6 +42,79 @@ void Movement::BunnyHop(CUserCmd* Cmd)
 
     if (!(pLocal->GetFlags() & FL_ONGROUND))
         Cmd->Buttons &= ~IN_JUMP;
+}
+
+// In the air, CGameMovement::AirAccelerate caps the speed added along the wish direction at
+// sv_air_max_wishspeed (30). Moving perpendicular to the velocity adds the full 30 every tick, which
+// both gains speed and turns the velocity by atan(30 / speed). That is what both modes do.
+void Movement::AutoStrafe(CUserCmd* Cmd)
+{
+	const auto& Settings = GetConfig()->Movement;
+
+	auto pLocal = CEntity::GetLocalPlayer();
+	const auto MoveType = pLocal->GetMoveType();
+	if (MoveType == MOVETYPE_LADDER || MoveType == MOVETYPE_NOCLIP) return;
+	if (pLocal->GetFlags() & FL_ONGROUND) return;
+
+	// holding walk (+speed, Shift) lets you drift / slow down without the strafer fighting you
+	if (Settings.StrafeStopOnShift && (Cmd->Buttons & IN_SPEED)) return;
+
+	constexpr float MaxMove = 450.f;
+	constexpr float AirWishSpeed = 30.f;      // sv_air_max_wishspeed
+	constexpr float Rad2Deg = 180.f / std::numbers::pi_v<float>;
+	constexpr float Deg2Rad = std::numbers::pi_v<float> / 180.f;
+
+	if (Settings.AutoStrafe == 1)
+	{
+		// view angles: strafe the way the mouse is turning, like a manual strafe with perfect sync
+		if (Cmd->MouseDX == 0) return;
+		Cmd->ForwardMove = 0.f;
+		Cmd->SideMove = Cmd->MouseDX < 0 ? -MaxMove : MaxMove;
+		return;
+	}
+
+	// directional: keep accelerating towards where the movement keys point (forward with no keys),
+	// whatever the mouse does
+	const Vector Velocity = pLocal->GetVelocity();
+	const float Speed = std::hypot(Velocity.X, Velocity.Y);
+
+	float WishYaw = Cmd->ViewAngles.Y;
+	if (Cmd->ForwardMove != 0.f || Cmd->SideMove != 0.f)
+		WishYaw += std::atan2(-Cmd->SideMove, Cmd->ForwardMove) * Rad2Deg;   // side move + is to the right
+
+	float MoveYaw;
+	if (Speed < 5.f)
+	{
+		// barely moving: just push the way we want to go
+		MoveYaw = WishYaw;
+	}
+	else
+	{
+		const float VelocityYaw = std::atan2(Velocity.Y, Velocity.X) * Rad2Deg;
+		const float TurnPerTick = std::atan2(AirWishSpeed, Speed) * Rad2Deg;
+
+		float Delta = WishYaw - VelocityYaw;
+		while (Delta > 180.f) Delta -= 360.f;
+		while (Delta < -180.f) Delta += 360.f;
+
+		// far from the wanted direction: turn towards it. Close: zig-zag around it to gain speed.
+		static bool Flip = false;
+		float Side;
+		if (std::fabs(Delta) > TurnPerTick)
+			Side = Delta > 0.f ? 1.f : -1.f;
+		else
+		{
+			Flip = !Flip;
+			Side = Flip ? 1.f : -1.f;
+		}
+
+		MoveYaw = VelocityYaw + Side * 90.f;
+	}
+
+	// world direction -> this command's forward / side move
+	const float Relative = (MoveYaw - Cmd->ViewAngles.Y) * Deg2Rad;
+	Cmd->ForwardMove = std::cos(Relative) * MaxMove;
+	Cmd->SideMove = -std::sin(Relative) * MaxMove;
 }
 
 void Movement::FastLadder(CUserCmd* Cmd)
@@ -108,40 +192,135 @@ void Movement::LadderBounce(CUserCmd* Cmd)
 		Cmd->Buttons |= IN_JUMP;
 }
 
+// Stops on the ground as fast as the movement code allows, without overshooting.
+//
+// One tick of CCSGameMovement::WalkMove (cs_gamemovement.cpp), standing on the ground:
+//   Friction:   speed -= max(speed, sv_stopspeed 80) * sv_friction 5.2 * tick
+//   Accelerate: pushing against the velocity removes up to
+//               sv_accelerate 5.5 * tick * 250 * (weapon speed / 250, ducking: * 0.34) per tick,
+//               however small the input is (the scale is max(250, wishspeed)).
+// So pushing back while less than one full push is left reverses the direction (the old jitter).
+// Push back at full strength while more than that is left after friction, then let friction
+// finish. 250 is the biggest push any weapon gets, so this never overshoots.
 void Movement::QuickStop(CUserCmd* Cmd, bool ShouldStopNow)
 {
-	if (Cmd->Buttons & IN_JUMP) return; // fucks with bhop a lil otherwise
+	if (Cmd->Buttons & IN_JUMP) return; // jumping: leave bhop alone
+
+	// quick peek is walking us back after a shot: the aimbots' auto stop would pin us in the open
+	if (ShouldStopNow && GetQuickPeek()->BlocksAutoStop()) return;
 
 	auto pLocal = CEntity::GetLocalPlayer();
 
-	auto Movetype = pLocal->GetMoveType();
-
+	const auto Movetype = pLocal->GetMoveType();
 	if (Movetype == MOVETYPE_LADDER || Movetype == MOVETYPE_NOCLIP) return;
 
-	if (!ShouldStopNow)
-		if (Cmd->Buttons & (IN_MOVELEFT | IN_MOVERIGHT | IN_FORWARD | IN_BACK)) return;
-		else
-			Cmd->Buttons &= ~(IN_MOVELEFT | IN_MOVERIGHT | IN_FORWARD | IN_BACK);
+	constexpr int MoveButtons = IN_MOVELEFT | IN_MOVERIGHT | IN_FORWARD | IN_BACK;
+
+	// on its own (menu option) it only acts when you let go of the keys; forced (ragebot) always
+	if (!ShouldStopNow && (Cmd->Buttons & MoveButtons)) return;
+	if (ShouldStopNow) Cmd->Buttons &= ~MoveButtons;
 
 	if (!(pLocal->GetFlags() & FL_ONGROUND)) return;
 
-	auto Velocity = pLocal->GetVelocity();
-	auto Speed = pLocal->GetSpeed();
+	const Vector Velocity = pLocal->GetVelocity();
+	const float Speed = std::hypot(Velocity.X, Velocity.Y);
 
-	Vector Direction = Velocity.ToAngle();
-	Direction.Y -= Cmd->ViewAngles.Y;
+	const float Tick = GetInterfaces()->GlobalVars->IntervalPerTick;
+	constexpr float StopSpeed = 80.f, Friction = 5.2f, Accelerate = 5.5f;
 
-	Vector FinalDir;
-	FinalDir.X = std::cos(Direction.X * (std::numbers::pi_v<float> / 180.0f)) *
-		std::cos(Direction.Y * (std::numbers::pi_v<float> / 180.0f));
-	FinalDir.Y = std::cos(Direction.X * (std::numbers::pi_v<float> / 180.0f)) *
-		std::sin(Direction.Y * (std::numbers::pi_v<float> / 180.0f));
+	const float AfterFriction = Speed - (std::max)(Speed, StopSpeed) * Friction * Tick;
+	const float MaxPush = Accelerate * Tick * 250.f;
 
-	FinalDir = FinalDir * -Speed;
+	if (AfterFriction <= MaxPush)
+	{
+		// friction alone gets there (or one more push would send us backwards)
+		Cmd->ForwardMove = 0.f;
+		Cmd->SideMove = 0.f;
+		return;
+	}
 
-	FinalDir.X = std::clamp(FinalDir.X, -450.0f, 450.0f);
-	FinalDir.Y = std::clamp(FinalDir.Y, -450.0f, 450.0f);
+	// push straight against the velocity, as seen from this command's yaw
+	constexpr float Deg2Rad = std::numbers::pi_v<float> / 180.f;
+	const float VelocityYaw = std::atan2(Velocity.Y, Velocity.X) / Deg2Rad;
+	const float Relative = (VelocityYaw - Cmd->ViewAngles.Y) * Deg2Rad;
 
-	Cmd->ForwardMove = FinalDir.X;
-	Cmd->SideMove = -FinalDir.Y;
+	Cmd->ForwardMove = -std::cos(Relative) * 450.f;
+	Cmd->SideMove = std::sin(Relative) * 450.f;   // side move + is to the right (yaw - 90)
+}
+
+// Keeps you moving, but no faster than the speed where moving starts to cost accuracy:
+// max speed * 0.34 (CS_PLAYER_SPEED_DUCK_MODIFIER; C_WeaponCSBase::GetInaccuracy remaps speed from there
+// to 95% of max speed onto the movement inaccuracy). m_flMaxspeed is the current weapon's speed, scoped
+// or not. Under that speed movement adds no inaccuracy at all, so there is no reason to go slower.
+//
+// Faster than that: brake, but only as hard as needed. A push against the velocity always removes the
+// full acceleration (Accelerate scales by max(250, wishspeed), not by the input), so when a full brake
+// would undershoot the target, push at an angle instead: |v + push| comes out at exactly the target and
+// the velocity turns a little towards where the keys point. At or under it: the keys still steer, but
+// the wish speed (the length of forward / side move) is capped, so the player never accelerates past it.
+void Movement::SlowWalk(CUserCmd* Cmd, float SpeedScale)
+{
+	if (Cmd->Buttons & IN_JUMP) return;
+	if (GetQuickPeek()->BlocksAutoStop()) return;
+
+	auto pLocal = CEntity::GetLocalPlayer();
+	const auto Movetype = pLocal->GetMoveType();
+	if (Movetype == MOVETYPE_LADDER || Movetype == MOVETYPE_NOCLIP) return;
+	if (!(pLocal->GetFlags() & FL_ONGROUND)) return;
+
+	float MaxSpeed = pLocal->GetMaxSpeed();
+	if (!(MaxSpeed > 1.f && MaxSpeed <= 320.f)) MaxSpeed = 250.f;
+	const float Target = MaxSpeed * 0.34f * 0.92f * std::clamp(SpeedScale, 0.25f, 1.f);   // a little under, so a tick of acceleration stays accurate
+
+	const Vector Velocity = pLocal->GetVelocity();
+	const float Speed = std::hypot(Velocity.X, Velocity.Y);
+
+	const float Tick = GetInterfaces()->GlobalVars->IntervalPerTick;
+	constexpr float StopSpeed = 80.f, Friction = 5.2f, Accelerate = 5.5f;
+	const float AfterFriction = (std::max)(0.f, Speed - (std::max)(Speed, StopSpeed) * Friction * Tick);
+
+	if (AfterFriction > Target)
+	{
+		constexpr float Rad2Deg = 180.f / std::numbers::pi_v<float>;
+		constexpr float Deg2Rad = std::numbers::pi_v<float> / 180.f;
+
+		// CCSGameMovement::Accelerate: sv_accelerate * tick * min(250, weapon speed), ducking a third of that
+		float Push = Accelerate * Tick * (std::min)(MaxSpeed, 250.f);
+		if (pLocal->GetFlags() & FL_DUCKING) Push *= 0.34f;
+
+		const float VelocityYaw = std::atan2(Velocity.Y, Velocity.X) * Rad2Deg;
+		float PushYaw;
+
+		if (AfterFriction - Push >= Target)
+			PushYaw = VelocityYaw + 180.f;   // still too fast after a full brake: brake fully
+		else
+		{
+			// |AF * v + Push * d| = Target  ->  cos(v, d) = (T^2 - AF^2 - P^2) / (2 AF P), always in [-1, 0) here
+			const float Cos = std::clamp((Target * Target - AfterFriction * AfterFriction - Push * Push)
+				/ (2.f * AfterFriction * Push), -1.f, 1.f);
+			const float Angle = std::acos(Cos) * Rad2Deg;
+
+			// turn towards the keys (no keys: either side is fine)
+			float WishYaw = Cmd->ViewAngles.Y;
+			if (Cmd->ForwardMove != 0.f || Cmd->SideMove != 0.f)
+				WishYaw += std::atan2(-Cmd->SideMove, Cmd->ForwardMove) * Rad2Deg;
+			float Delta = WishYaw - VelocityYaw;
+			while (Delta > 180.f) Delta -= 360.f;
+			while (Delta < -180.f) Delta += 360.f;
+
+			PushYaw = VelocityYaw + (Delta >= 0.f ? Angle : -Angle);
+		}
+
+		const float Relative = (PushYaw - Cmd->ViewAngles.Y) * Deg2Rad;
+		Cmd->ForwardMove = std::cos(Relative) * 450.f;
+		Cmd->SideMove = -std::sin(Relative) * 450.f;   // side move + is to the right
+		return;
+	}
+
+	const float Move = std::hypot(Cmd->ForwardMove, Cmd->SideMove);
+	if (Move <= Target) return;
+
+	const float Scale = Target / Move;
+	Cmd->ForwardMove *= Scale;
+	Cmd->SideMove *= Scale;
 }

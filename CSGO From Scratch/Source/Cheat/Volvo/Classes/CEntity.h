@@ -6,6 +6,10 @@
 #include <Volvo/Classes/Vector.h>
 #include <Volvo/Classes/Matrix3x4.h>
 
+class CClientClass;
+class CUserCmd;
+struct CCSWeaponInfo;
+
 class CEntity
 {
 public:
@@ -15,9 +19,139 @@ public:
 	NETVAR(GetVelocity, "CCSPlayer->m_vecVelocity[0]", Vector);
 	NETVAR(HealthShotExpTime, "CCSPlayer->m_flHealthShotBoostExpirationTime", float);
 	NETVAR(IsScoped, "CCSPlayer->m_bIsScoped", bool);
+	NETVAR(ResumeZoom, "CCSPlayer->m_bResumeZoom", bool);
+	NETVAR(IsDefusing, "CCSPlayer->m_bIsDefusing", bool);
+	NETVAR(HasDefuser, "CCSPlayer->m_bHasDefuser", bool);
+	NETVAR(OwnerEntity, "CBaseEntity->m_hOwnerEntity", unsigned long);
+
+	// planted bomb (CPlantedC4)
+	NETVAR(C4Blow, "CPlantedC4->m_flC4Blow", float);                  // curtime it goes off
+	NETVAR(C4TimerLength, "CPlantedC4->m_flTimerLength", float);
+	NETVAR(C4DefuseLength, "CPlantedC4->m_flDefuseLength", float);    // 5 with a kit, 10 without
+	NETVAR(C4DefuseCountDown, "CPlantedC4->m_flDefuseCountDown", float);
+	NETVAR(C4Ticking, "CPlantedC4->m_bBombTicking", bool);
+	NETVAR(C4Defused, "CPlantedC4->m_bBombDefused", bool);
+	NETVAR(C4Site, "CPlantedC4->m_nBombSite", int);                   // 0 = A, 1 = B
+	NETVAR(C4Defuser, "CPlantedC4->m_hBombDefuser", unsigned long);   // out of the scope after a shot; the gun zooms back in by itself
+	NETVAR(ZoomLevel, "CWeaponCSBaseGun->m_zoomLevel", int);   // weapon: 0 unzoomed, 1 first zoom, 2 second
 
 	// weapon stuff:
-	NETVAR(GetClip, "CBaseCombatWeapon->m_iClip1", int)
+	NETVAR(GetClip, "CBaseCombatWeapon->m_iClip1", int);
+
+	// nade stuff:
+	NETVAR(IsPinPulled, "CBaseCSGrenade->m_bPinPulled", bool);
+	NETVAR(GrenadeVelocity, "CBaseGrenade->m_vecVelocity", Vector);
+	NETVAR(GrenadeThrower, "CBaseGrenade->m_hThrower", unsigned long);
+	NETVAR(GetThrowStrength, "CBaseCSGrenade->m_flThrowStrength", float);
+	NETVAR(GetThrowTime, "CBaseCSGrenade->m_fThrowTime", float); // > 0 between releasing and the nade spawning
+	NETVAR(GetItemDefinitionIndex, "CBaseAttributableItem->m_iItemDefinitionIndex", short);
+
+	// collision / misc:
+	NETVAR(GetCollisionGroup, "CBaseEntity->m_CollisionGroup", int);
+	NETVAR(GetViewOffset, "CCSPlayer->m_vecViewOffset[0]", Vector);
+	NETVAR(IsGlassBroken, "CBreakableSurface->m_bIsBroken", bool);
+
+	// prediction:
+	NETVAR(GetTickBase, "CCSPlayer->m_nTickBase", int);
+	NETVAR(GetSimulationTime, "CBaseEntity->m_flSimulationTime", float);
+	NETVAR(GetNetworkOrigin, "CBaseEntity->m_vecOrigin", Vector);   // last networked origin, not interpolated
+
+	// players (nade auto-release):
+	NETVAR(GetTeam, "CBaseEntity->m_iTeamNum", int);
+	NETVAR(GetArmor, "CCSPlayer->m_ArmorValue", int);
+	NETVAR(GetEyeAngles, "CCSPlayer->m_angEyeAngles[0]", Vector);
+
+	// removals
+	NETVAR(FlashMaxAlpha, "CCSPlayer->m_flFlashMaxAlpha", float);
+	NETVAR(ViewPunchAngle, "CCSPlayer->m_viewPunchAngle", Vector);
+	NETVAR(AimPunchAngle, "CCSPlayer->m_aimPunchAngle", Vector);
+
+	// ragebot (damage / when the gun can fire). Netvars of nested tables are keyed by their
+	// table name too: m_flNextPrimaryAttack lives in DT_LocalActiveWeaponData.
+	NETVAR(HasHelmet, "CCSPlayer->m_bHasHelmet", bool);
+	NETVAR(HasHeavyArmor, "CCSPlayer->m_bHasHeavyArmor", bool);
+	NETVAR(GetNextAttack, "CCSPlayer->m_flNextAttack", float);
+	NETVAR(GetNextPrimaryAttack, "CLocalActiveWeaponData->m_flNextPrimaryAttack", float);
+	NETVAR(GetNextSecondaryAttack, "CLocalActiveWeaponData->m_flNextSecondaryAttack", float);
+
+	NETVAR(DefaultFov, "CBasePlayer->m_iDefaultFOV", int);
+	NETVAR(FovTarget, "CBasePlayer->m_iFOV", int);            // zoom fov (0 = default)
+	NETVAR(FovStart, "CBasePlayer->m_iFOVStart", int);        // where the zoom lerp starts
+
+	// duck state (predicted for the local player) and the speed the current weapon allows
+	NETVAR(GetDuckAmount, "CCSPlayer->m_flDuckAmount", float);
+	NETVAR(GetDuckSpeed, "CCSPlayer->m_flDuckSpeed", float);
+	NETVAR(GetMaxSpeed, "CCSPlayer->m_flMaxspeed", float);
+
+	// skin changer (weapons are CBaseAttributableItem; the econ item fields are flattened into it)
+	NETVAR(ItemIDHigh, "CBaseAttributableItem->m_iItemIDHigh", int);
+	NETVAR(AccountID, "CBaseAttributableItem->m_iAccountID", int);
+	NETVAR(EntityQuality, "CBaseAttributableItem->m_iEntityQuality", int);
+	NETVAR(OriginalOwnerXuidLow, "CBaseAttributableItem->m_OriginalOwnerXuidLow", int);
+	NETVAR(FallbackPaintKit, "CBaseAttributableItem->m_nFallbackPaintKit", int);
+	NETVAR(FallbackSeed, "CBaseAttributableItem->m_nFallbackSeed", int);
+	NETVAR(FallbackWear, "CBaseAttributableItem->m_flFallbackWear", float);
+	NETVAR(FallbackStatTrak, "CBaseAttributableItem->m_nFallbackStatTrak", int);
+	NETVAR(ModelIndex, "CBaseEntity->m_nModelIndex", int);
+	NETVAR(WeaponWorldModel, "CBaseCombatWeapon->m_hWeaponWorldModel", unsigned long);
+	NETVAR(ViewModelWeapon, "CBaseViewModel->m_hWeapon", unsigned long);
+	NETVAR(ViewModelHandle, "CBasePlayer->m_hViewModel[0]", unsigned long);
+	NETVAR(MyWeapons, "CBaseCombatCharacter->m_hMyWeapons", unsigned long);    // first of an array of handles
+	NETVAR(MyWearables, "CBaseCombatCharacter->m_hMyWearables", unsigned long);
+
+	// molotov / incendiary fire (CInferno). The delta arrays hold 100 ints each, relative to the
+	// inferno's origin; index them with (&FireXDelta())[i].
+	NETVAR(GetFireCount, "CInferno->m_fireCount", int);
+	NETVAR(FireXDelta, "CInferno->m_fireXDelta", int);
+	NETVAR(FireYDelta, "CInferno->m_fireYDelta", int);
+	NETVAR(FireZDelta, "CInferno->m_fireZDelta", int);
+	NETVAR(FireIsBurning, "CInferno->m_bFireIsBurning", bool);
+
+	// C_BasePlayer::pl.v_angle (CPlayerState: bool deadflag, then QAngle v_angle at +4). Not networked;
+	// prediction sets it from each command, and the local player's model is posed from it.
+	Vector& ViewAngles() noexcept
+	{
+		static constexpr std::uint32_t HashVal = FNV::HashConst("CCSPlayer->deadflag");
+		const auto& NetVarData = GetNetVars()->Data;
+		const auto It = NetVarData.find(HashVal);
+
+		static Vector Dummy{};
+		if (It == NetVarData.end()) return Dummy;
+
+		return *reinterpret_cast<Vector*>(reinterpret_cast<std::uintptr_t>(this) + It->second + 0x4);
+	}
+
+	// C_BasePlayer::m_pCurrentCommand sits 0xC before m_hConstraintEntity:
+	// m_pCurrentCommand, m_hViewEntity, m_bShouldDrawPlayerWhileUsingViewEntity (+pad), m_hConstraintEntity
+	CUserCmd*& CurrentCommand() noexcept
+	{
+		static constexpr std::uint32_t HashVal = FNV::HashConst("CCSPlayer->m_hConstraintEntity");
+		const auto& NetVarData = GetNetVars()->Data;
+		const auto It = NetVarData.find(HashVal);
+
+		static CUserCmd* Dummy = nullptr;
+		if (It == NetVarData.end()) return Dummy;
+
+		return *reinterpret_cast<CUserCmd**>(reinterpret_cast<std::uintptr_t>(this) + It->second - 0xC);
+	}
+
+	// IClientNetworkable (this + 0x8)::GetClientClass
+	CClientClass* GetClientClass() noexcept
+	{
+		return GetMemory()->Call<CClientClass*>(reinterpret_cast<void*>(reinterpret_cast<std::uintptr_t>(this) + 0x8), 2);
+	}
+
+	// IClientNetworkable (this + 0x8)::IsDormant: not updated by the server right now
+	bool IsDormant() noexcept
+	{
+		return GetMemory()->Call<bool>(reinterpret_cast<void*>(reinterpret_cast<std::uintptr_t>(this) + 0x8), 9);
+	}
+
+	// IClientRenderable (this + 0x4)::GetModel
+	const void* GetModel() noexcept
+	{
+		return GetMemory()->Call<const void*>(reinterpret_cast<void*>(reinterpret_cast<std::uintptr_t>(this) + 0x4), 8);
+	}
 
 	bool IsAlive()
 	{
@@ -74,6 +208,28 @@ public:
 	 {
 		 return GetMemory()->Call<int>(this, 455);
 	 }
+
+	 // C_WeaponCSBase::GetSpread / GetInaccuracy (radians, as fx_cs_shared.cpp uses them)
+	 float GetSpread() noexcept
+	 {
+		 return GetMemory()->Call<float>(this, 453);
+	 }
+
+	 float GetInaccuracy() noexcept
+	 {
+		 return GetMemory()->Call<float>(this, 483);
+	 }
+
+	 // C_WeaponCSBase::UpdateAccuracyPenalty, the virtual right after GetInaccuracy (weapon_csbase.h;
+	 // the fishtail pair between them is compiled out). Brings m_fAccuracyPenalty up to the current
+	 // movement / duck / air state, which the server does in ItemPostFrame before the shot.
+	 void UpdateAccuracyPenalty() noexcept
+	 {
+		 GetMemory()->Call<void>(this, 484);
+	 }
+
+	 // C_WeaponCSBase::GetCSWpnData. nullptr if the vtable index can't be confirmed.
+	 const CCSWeaponInfo* GetWeaponData() noexcept;
 
 	static CEntity* GetLocalPlayer() noexcept;
 };

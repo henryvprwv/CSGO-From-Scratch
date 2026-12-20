@@ -12,6 +12,11 @@
 #include <Volvo/Interfaces/ICvar.h>
 #include <Volvo/Interfaces/IGameEvent.h>
 #include <Volvo/Interfaces/CGlobalVarsBase.h>
+#include <Volvo/Interfaces/IPrediction.h>
+#include <Volvo/Interfaces/IMaterialSystem.h>
+#include <Volvo/Interfaces/IVModelRender.h>
+#include <Volvo/Interfaces/IVModelInfo.h>
+#include <Volvo/Classes/WeaponInfo.h>
 
 class Interfaces
 {
@@ -30,6 +35,14 @@ public:
 	ICvar* ConVar = nullptr;
 	IGameEventManager2* EventManager = nullptr;
 	CGlobalVarsBase* GlobalVars = nullptr;
+	class IInput* Input = nullptr;
+	IPrediction* Prediction = nullptr;
+	IGameMovement* GameMovement = nullptr;
+	IMoveHelper* MoveHelper = nullptr;
+	IVModelRender* ModelRender = nullptr;
+	IMaterialSystem* MaterialSystem = nullptr;
+	IVModelInfo* ModelInfo = nullptr;
+	IPhysicsSurfaceProps* PhysicsProps = nullptr;
 };
 
 Interfaces* GetInterfaces();

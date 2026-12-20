@@ -35,6 +35,30 @@ struct Vector
         return { X / Other.X, Y / Other.Y, Z / Other.Z };
     }
 
+    Vector& operator += (const Vector& Other)
+    {
+        X += Other.X;
+        Y += Other.Y;
+        Z += Other.Z;
+        return *this;
+    }
+
+    Vector& operator -= (const Vector& Other)
+    {
+        X -= Other.X;
+        Y -= Other.Y;
+        Z -= Other.Z;
+        return *this;
+    }
+
+    Vector& operator *= (float Scale)
+    {
+        X *= Scale;
+        Y *= Scale;
+        Z *= Scale;
+        return *this;
+    }
+
     void Clamp()
     {
         while (X > 180.0f)  X -= 360.0f;
@@ -42,6 +66,13 @@ struct Vector
 
         while (Y > 180.0f)  Y -= 360.0f;
         while (Y < -180.0f) Y += 360.0f;
+    }
+
+    static void Add(const Vector& a, const Vector& b, Vector& c)
+    {
+        c.X = a.X + b.X;
+        c.Y = a.Y + b.Y;
+        c.Z = a.Z + b.Z;
     }
 
     static void Subtract(const Vector& a, const Vector& b, Vector& c)
@@ -89,6 +120,8 @@ struct Vector
             0.0f
         };
     }
+
+
 
     bool IsZero()
     {

@@ -3,6 +3,7 @@
 #include <vector>
 
 #include <Features/Misc/Misc.h>
+#include <Features/Aim/ShotLog.h>
 
 Events* GetEvents()
 {
@@ -12,7 +13,7 @@ Events* GetEvents()
 
 bool Events::OnInit()
 {
-	std::vector<const char*> EventsList{ "bullet_impact", "player_death"};
+	std::vector<const char*> EventsList{ "bullet_impact", "player_death", "round_start", "round_freeze_end", "weapon_fire", "player_hurt" };
 
 	if (EventsList.empty()) return true;
 
@@ -26,11 +27,14 @@ bool Events::OnInit()
 
 void Events::OnShutdown()
 {
+	GetShotLog()->RestoreConsoleFilter();
 	GetInterfaces()->EventManager->RemoveListener(this);
 }
 
 void Events::FireGameEvent(IGameEvent* Event)
 {
+	GetShotLog()->OnEvent(Event);
+
 	if (!strcmp(Event->GetName(), "player_death"))
 	{
 		GetMisc()->OnFireGameEvent(Event);
@@ -38,6 +42,10 @@ void Events::FireGameEvent(IGameEvent* Event)
 	if (!strcmp(Event->GetName(), "bullet_impact"))
 	{
 		GetMisc()->OnFireGameEvent(Event);
+	}
+	if (!strcmp(Event->GetName(), "round_start") || !strcmp(Event->GetName(), "round_freeze_end"))
+	{
+		GetMisc()->OnRoundEvent(Event);
 	}
 }
 

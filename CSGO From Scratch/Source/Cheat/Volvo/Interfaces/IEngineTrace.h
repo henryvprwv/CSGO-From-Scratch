@@ -8,6 +8,7 @@
 #include <Volvo/Classes/Vector.h>
 #include <Volvo/Classes/Matrix3x4.h>
 #include <Volvo/Classes/bspflags.h>
+#include <Volvo/Classes/CEntity.h>
 
 #define  Assert( _exp )	((void)0)
 
@@ -48,6 +49,25 @@ public:
 
 private:
 	const CEntity* SkipEntity;
+};
+
+typedef bool (*ShouldHitFunc_t)(CEntity* pHandleEntity, int contentsMask);
+
+class CTraceFilterSimple : public CTraceFilter
+{
+public:
+	CTraceFilterSimple(const CEntity* passentity, int collisionGroup, ShouldHitFunc_t pExtraShouldHitCheckFn = NULL);
+	virtual bool ShouldHitEntity(CEntity* pHandleEntity, int contentsMask);
+	virtual void SetPassEntity(const CEntity* pPassEntity) { PassEnt = pPassEntity; }
+	virtual void SetCollisionGroup(int iCollisionGroup) { CollisionGroup = iCollisionGroup; }
+
+	const CEntity* GetPassEntity(void) { return PassEnt; }
+	int GetCollisionGroup(void) const { return CollisionGroup; }
+
+private:
+	const CEntity* PassEnt;
+	int CollisionGroup;
+	ShouldHitFunc_t ExtraShouldHitCheckFunction;
 };
 
 // https://github.com/ValveSoftware/source-sdk-2013/blob/e1f1fd42271805072f052051c26c21caa2c87b04/src/public/mathlib/mathlib.h#L147-L162
@@ -95,6 +115,26 @@ struct Ray
 		// Offset Start to be in the center of the box...
 		Vector::Clear(StartOffset);
 		Vector::Copy(start, Start);
+	}
+
+	void Init(Vector const& start, Vector const& end, Vector const& mins, Vector const& maxs)
+	{
+		Assert(&end);
+		Vector::Subtract(end, start, Delta);
+
+		WorldAxisTransform = NULL;
+		IsSwept = (Delta.LengthSqr() != 0);
+
+		Vector::Subtract(maxs, mins, Extents);
+		Extents *= 0.5f;
+		IsRay = (Extents.LengthSqr() < 1e-6);
+
+		Assert(m_Extents.x >= 0 && m_Extents.y >= 0 && m_Extents.z >= 0);
+		// Offset m_Start to be in the center of the box...
+		Vector::Add(mins, maxs, StartOffset);
+		StartOffset *= 0.5f;
+		Vector::Add(start, StartOffset, Start);
+		StartOffset *= -1.0f;
 	}
 };
 
@@ -168,8 +208,40 @@ private:
 class IEngineTrace
 {
 public:
+	// everything solid at Position, entities included (UTIL_PointContents)
+	int GetPointContents(const Vector& Position, int ContentsMask, CEntity** OutEntity = nullptr) noexcept
+	{
+		return GetMemory()->Call<int>(this, 0, &Position, ContentsMask, OutEntity);
+	}
+
+	// world brushes only (what CBaseEntity::UpdateWaterState uses for water)
+	int GetPointContentsWorldOnly(const Vector& Position, int ContentsMask) noexcept
+	{
+		return GetMemory()->Call<int>(this, 1, &Position, ContentsMask);
+	}
+
 	void TraceRay(const Ray& InRay, unsigned int Mask, ITraceFilter* Filter, CGameTrace* OutTrace) noexcept
 	{
 		GetMemory()->Call<void>(this, 5, &InRay, Mask, Filter, OutTrace);
+	}
+
+	void TraceHull(const Vector& vecAbsStart, const Vector& vecAbsEnd, const Vector& hullMin,
+		const Vector& hullMax, unsigned int mask, ITraceFilter* pFilter, CGameTrace* ptr)
+	{
+		Ray ray;
+		ray.Init(vecAbsStart, vecAbsEnd, hullMin, hullMax);
+
+		TraceRay(ray, mask, pFilter, ptr);
+	}
+
+	void TraceHull(const Vector& vecAbsStart, const Vector& vecAbsEnd, const Vector& hullMin,
+		const Vector& hullMax, unsigned int mask, const CEntity* ignore,
+		int collisionGroup, CGameTrace* ptr)
+	{
+		Ray ray;
+		ray.Init(vecAbsStart, vecAbsEnd, hullMin, hullMax);
+		CTraceFilterSimple traceFilter(ignore, collisionGroup);
+
+		TraceRay(ray, mask, &traceFilter, ptr);
 	}
 };

@@ -1,5 +1,7 @@
 #include "Interfaces.h"
 
+#include <Volvo/Interfaces/IInput.h>
+
 #include <Windows.h>
 #include <iostream>
 
@@ -87,6 +89,38 @@ bool Interfaces::Setup()
 
 	GlobalVars = **reinterpret_cast<CGlobalVarsBase***>((*reinterpret_cast<uintptr_t**>(Client))[11] + 10);
 	if (!GlobalVars) return false;
+
+	// CHLClient::IN_ActivateMouse (16) starts with mov ecx, offset g_Input (B9 imm32): the immediate
+	// IS the CInput object's address, so one dereference. (Two read the object's vtable pointer.)
+	Input = *reinterpret_cast<IInput**>((*reinterpret_cast<uintptr_t**>(Client))[16] + 1);
+	std::cout << "[Interfaces] Input " << (Input ? "Success" : "Failed") << "\n";
+	if (!Input) return false;
+
+	Prediction = GetInterface<IPrediction>("VClientPrediction001", "client.dll");
+	if (!Prediction) return false;
+
+	ModelRender = GetInterface<IVModelRender>("VEngineModel016", "engine.dll");
+	if (!ModelRender) return false;
+
+	MaterialSystem = GetInterface<IMaterialSystem>("VMaterialSystem080", "materialsystem.dll");
+	if (!MaterialSystem) return false;
+
+	ModelInfo = GetInterface<IVModelInfo>("VModelInfoClient004", "engine.dll");
+	if (!ModelInfo) return false;
+
+	// surface materials for bullet penetration (autowall)
+	PhysicsProps = GetInterface<IPhysicsSurfaceProps>("VPhysicsSurfaceProps001", "vphysics.dll");
+	if (!PhysicsProps) return false;
+
+	GameMovement = GetInterface<IGameMovement>("GameMovement001", "client.dll");
+	if (!GameMovement) return false;
+
+	// mov ecx, g_pMoveHelper (not exported, so it's found by pattern)
+	if (auto Address = GetMemory()->FindPattern("client.dll", "8B 0D ? ? ? ? 8B 46 08 68"))
+		MoveHelper = **reinterpret_cast<IMoveHelper***>(Address + 2);
+
+	std::cout << "[Interfaces] MoveHelper " << (MoveHelper ? "Success" : "Failed") << "\n";
+	if (!MoveHelper) return false;
 
 	/*
 	https://github.com/ValveSoftware/source-sdk-2013/blob/e1f1fd42271805072f052051c26c21caa2c87b04/src/game/client/cdll_client_int.cpp#L628

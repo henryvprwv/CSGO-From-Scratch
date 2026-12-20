@@ -17,6 +17,9 @@ public:
 	{
 		return (*static_cast<void***>(Vmt))[Index];
 	}
+
+	// IDA-style pattern ("8B 0D ? ? ? ? 8B 46 08"), searched in a loaded module. nullptr if not found.
+	std::uint8_t* FindPattern(const char* ModuleName, const char* Pattern) noexcept;
 };
 
 Memory* GetMemory();

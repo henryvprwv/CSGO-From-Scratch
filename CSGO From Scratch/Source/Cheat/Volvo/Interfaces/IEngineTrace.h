@@ -6,7 +6,7 @@
 #include <Utility/Memory/Memory.h>
 #include <Volvo/Classes/CEntity.h>
 #include <Volvo/Classes/Vector.h>
-#include <Volvo/Classes/Matrix3x4.h>
+#include <Volvo/Classes/Matrix.h>
 #include <Volvo/Classes/bspflags.h>
 
 #define  Assert( _exp )	((void)0)

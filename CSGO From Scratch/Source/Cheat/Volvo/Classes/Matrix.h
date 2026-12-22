@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Vector.h"
+
 struct matrix3x4_t
 {
 	float m_flMatVal[3][4];
@@ -21,3 +23,22 @@ struct matrix3x4_t
 		return vecRet;
 	}
 };
+
+class VMatrix
+{
+public:
+
+	VMatrix();
+	VMatrix(
+		Vector m00, Vector m01, Vector m02, Vector m03,
+		Vector m10, Vector m11, Vector m12, Vector m13,
+		Vector m20, Vector m21, Vector m22, Vector m23,
+		Vector m30, Vector m31, Vector m32, Vector m33
+	);
+
+	// Creates a matrix where the X axis = forward
+	// the Y axis = left, and the Z axis = up
+	VMatrix(const Vector& forward, const Vector& left, const Vector& up);
+
+	float m[4][4];
+};	

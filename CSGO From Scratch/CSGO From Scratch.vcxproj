@@ -172,6 +172,8 @@
     <ClCompile Include="Source\Cheat\Core\Cheat Manager\Cheat Manager.cpp" />
     <ClCompile Include="Source\Cheat\Core\Hooks\HookManager.cpp" />
     <ClCompile Include="Source\Cheat\Core\Hooks\Hooks\CreateMove.cpp" />
+    <ClCompile Include="Source\Cheat\Core\Hooks\Hooks\InThirdPerson.cpp" />
+    <ClCompile Include="Source\Cheat\Core\Hooks\Hooks\OverrideView.cpp" />
     <ClCompile Include="Source\Cheat\Core\Hooks\Hooks\PaintTraverse.cpp" />
     <ClCompile Include="Source\Cheat\Core\Interfaces\Interfaces.cpp" />
     <ClCompile Include="Source\Cheat\Core\NetVars\NetVars.cpp" />
@@ -196,6 +198,8 @@
     <ClInclude Include="Source\Cheat\Core\Cheat Manager\Cheat Manager.h" />
     <ClInclude Include="Source\Cheat\Core\Hooks\HookManager.h" />
     <ClInclude Include="Source\Cheat\Core\Hooks\Hooks\CreateMove.h" />
+    <ClInclude Include="Source\Cheat\Core\Hooks\Hooks\InThirdPerson.h" />
+    <ClInclude Include="Source\Cheat\Core\Hooks\Hooks\OverrideView.h" />
     <ClInclude Include="Source\Cheat\Core\Hooks\Hooks\PaintTraverse.h" />
     <ClInclude Include="Source\Cheat\Core\Interfaces\Interfaces.h" />
     <ClInclude Include="Source\Cheat\Core\NetVars\NetVars.h" />
@@ -209,7 +213,8 @@
     <ClInclude Include="Source\Cheat\Volvo\Classes\CClientClass.h" />
     <ClInclude Include="Source\Cheat\Volvo\Classes\CRecvTable.h" />
     <ClInclude Include="Source\Cheat\Volvo\Classes\CUserCmd.h" />
-    <ClInclude Include="Source\Cheat\Volvo\Classes\Matrix3x4.h" />
+    <ClInclude Include="Source\Cheat\Volvo\Classes\CViewSetup.h" />
+    <ClInclude Include="Source\Cheat\Volvo\Classes\Matrix.h" />
     <ClInclude Include="Source\Cheat\Volvo\Classes\bspflags.h" />
     <ClInclude Include="Source\Cheat\Volvo\Classes\Vector.h" />
     <ClInclude Include="Source\Cheat\Volvo\Classes\CEntity.h" />

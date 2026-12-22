@@ -3,6 +3,7 @@
 #include <iostream>
 
 #include <Core/Interfaces/Interfaces.h>
+#include <Volvo/Classes/CViewSetup.h>
 
 Misc* GetMisc()
 {
@@ -16,6 +17,11 @@ void Misc::OnFireGameEvent(IGameEvent* Event)
 		this->HealthShotHitmarker(Event);
 
 	this->BulletTracers(Event);
+}
+
+void Misc::OnOverrideView(CViewSetup* ViewSetup)
+{
+	this->ThirdPerson(ViewSetup);
 }
 
 void Misc::HealthShotHitmarker(IGameEvent* Event)
@@ -68,4 +74,25 @@ void Misc::DrawBulletTracers()
 
 		GetInterfaces()->Surface->DrawLine(EyeScreenPos.X, EyeScreenPos.Y, ImpactScreenPos.X, ImpactScreenPos.Y);
 	}
+}
+
+void Misc::ThirdPerson(CViewSetup* ViewSetup)
+{
+	auto pLocal = CEntity::GetLocalPlayer();
+
+	Vector Forward;
+	Vector::AngleVectors(ViewSetup->angles, &Forward);
+
+	Vector EndPos = ViewSetup->origin - Forward * 100;
+
+	Ray TraceRay;
+	TraceRay.Init(pLocal->GetEyePosition(), EndPos);
+	CTraceFilter Filter{ pLocal };
+	CGameTrace Trace;
+
+	GetInterfaces()->Trace->TraceRay(TraceRay, MASK_VISIBLE, &Filter, &Trace);
+
+	EndPos = Trace.EndPos;
+
+	ViewSetup->origin = EndPos;
 }

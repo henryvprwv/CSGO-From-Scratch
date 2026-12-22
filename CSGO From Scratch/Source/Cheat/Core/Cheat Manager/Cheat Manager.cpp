@@ -6,6 +6,7 @@
 #include <MinHook/Include/MinHook.h>
 #include <Core/Interfaces/Interfaces.h>
 #include <Core/Hooks/HookManager.h>
+#include <Core/Hooks/Hooks/OverrideView.h>
 #include <Core/NetVars/NetVars.h>
 #include <Other/Events/Events.h>
 #include <Volvo/Classes/CEntity.h>
@@ -73,4 +74,9 @@ void CheatManager::OnPaintTraverse(int VGUIPannel)
 		GetVisuals()->OnPaintTraverse();
 		GetMisc()->DrawBulletTracers();
 	}
+}
+
+void CheatManager::OnOverrideView(CViewSetup* ViewSetup)
+{
+	GetMisc()->OnOverrideView(ViewSetup);
 }

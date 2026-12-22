@@ -75,6 +75,12 @@
     <ClCompile Include="Source\Cheat\Features\Misc\Misc.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Cheat\Core\Hooks\Hooks\OverrideView.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Cheat\Core\Hooks\Hooks\InThirdPerson.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="External\MinHook\Include\MinHook.h">
@@ -155,7 +161,7 @@
     <ClInclude Include="Source\Cheat\Volvo\Interfaces\IEngineTrace.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Cheat\Volvo\Classes\Matrix3x4.h">
+    <ClInclude Include="Source\Cheat\Volvo\Classes\Matrix.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Source\Cheat\Volvo\Classes\bspflags.h">
@@ -198,6 +204,15 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Source\Cheat\Features\Misc\Misc.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Cheat\Core\Hooks\Hooks\OverrideView.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Cheat\Volvo\Classes\CViewSetup.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Cheat\Core\Hooks\Hooks\InThirdPerson.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

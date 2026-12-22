@@ -12,11 +12,12 @@ public:
 		return (*static_cast<Function**>(Vmt))[Index](Vmt, Args...);
 	}
 
-
 	constexpr void* Get(void* Vmt, const std::uint32_t Index) noexcept
 	{
 		return (*static_cast<void***>(Vmt))[Index];
 	}
+
+	uintptr_t FindPattern(const char* ModuleName, const char* Pattern);
 };
 
 Memory* GetMemory();

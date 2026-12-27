@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <cstring>
 #include <deque>
+#include <filesystem>
 #include <iostream>
 #include <mutex>
 #include <thread>
@@ -439,6 +440,7 @@ namespace
 		"models/player/custom_player/legacy/",
 		"materials/panorama/images/icons/equipment/",   // kill feed weapon icons (SVG), for the ESP
 	};
+	const std::string SkyboxFolder = "materials/skybox/";
 
 	std::string Lower(std::string S)
 	{
@@ -517,6 +519,7 @@ namespace
 			{
 				const char* Folder = Str();
 				if (!Folder || !*Folder) break;
+				const bool SkyMaterial = std::string_view(Folder) == "materials/skybox" && std::string_view(Ext) == "vmt";
 				for (;;)
 				{
 					const char* Name = Str();
@@ -533,14 +536,15 @@ namespace
 					std::memcpy(&Term, &Tree[Pos + 16], 2);
 					Pos += 18 + Preload;
 
-					if (Archive == 0x7FFF || Preload) continue;   // data inside the directory file: not what we want
+					// The skybox picker needs only the directory entry, even for inline VMTs.
+					if (!SkyMaterial && (Archive == 0x7FFF || Preload)) continue;
 
 					std::string Path = std::strcmp(Folder, " ") == 0 ? std::string() : std::string(Folder) + "/";
 					Path += Name;
 					Path += ".";
 					Path += Ext;
 
-					bool Wanted = false;
+					bool Wanted = SkyMaterial;
 					for (const char* Prefix : kFolders)
 						if (Path.compare(0, std::strlen(Prefix), Prefix) == 0) { Wanted = true; break; }
 					if (!Wanted) continue;
@@ -666,6 +670,58 @@ namespace GameAssets
 
 		std::sort(Result.begin(), Result.end());
 		return Result;
+	}
+
+	bool IsSkyboxName(std::string_view Name)
+	{
+		// These two stock material sets use the same flat placeholder texture.
+		if (Name == "dustblank" || Name == "nukeblank") return false;
+		return !Name.empty() && Name.size() < 128 &&
+			Name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_-") == Name.npos;
+	}
+
+	std::vector<std::string> Skyboxes()
+	{
+		std::unordered_map<std::string, unsigned int> Faces;
+		const auto AddMaterial = [&](std::string_view File)
+		{
+			if (File.size() <= 6 || !File.ends_with(".vmt")) return;
+			File.remove_suffix(4);
+			const auto Suffix = File.substr(File.size() - 2);
+			File.remove_suffix(2);
+			if (!IsSkyboxName(File)) return;
+
+			for (size_t I = 0; I < std::size(SkyboxFaces); ++I)
+				if (Suffix == SkyboxFaces[I])
+				{
+					Faces[std::string(File)] |= 1u << I;
+					break;
+				}
+		};
+
+		for (const auto& Path : List(SkyboxFolder, ".vmt"))
+			AddMaterial(std::string_view(Path).substr(SkyboxFolder.size()));
+
+		namespace fs = std::filesystem;
+		char Exe[MAX_PATH] = {};
+		const DWORD Length = GetModuleFileNameA(nullptr, Exe, MAX_PATH);
+		if (Length > 0 && Length < MAX_PATH)
+		{
+			const auto LooseDir = fs::path(Exe).parent_path() / "csgo" / SkyboxFolder;
+			std::error_code Error;
+			for (fs::directory_iterator It(LooseDir, Error), End; !Error && It != End; It.increment(Error))
+			{
+				std::error_code FileError;
+				if (It->is_regular_file(FileError)) AddMaterial(Lower(It->path().filename().string()));
+			}
+		}
+
+		constexpr unsigned int AllFaces = (1u << std::size(SkyboxFaces)) - 1u;
+		std::vector<std::string> Names;
+		for (const auto& [Name, Mask] : Faces)
+			if (Mask == AllFaces) Names.push_back(Name);
+		std::sort(Names.begin(), Names.end());
+		return Names;
 	}
 
 	std::uint64_t Texture(const std::string& Path)

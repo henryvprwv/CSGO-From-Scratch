@@ -13,7 +13,9 @@
 #include "Hooks/ClientModeUpdate.h"
 #include "Hooks/CrashLog.h"
 #include <Features/Skins/SkinChanger.h>
+#include <Features/Visuals/Chams.h>
 #include <Features/Visuals/WorldVisuals.h>
+#include <Features/Visuals/Weather.h>
 #include <Features/Visuals/Removals.h>
 #include <Core/Menu/Menu.h>
 #include <Windows.h>
@@ -82,7 +84,9 @@ void HookManager::OnShutdown()
 	MH_DisableHook(MH_ALL_HOOKS);
 
 	// give the game back as it was: world materials, hidden smoke / scope, then every skin
+	GetChams()->RestoreOcclusion();
 	GetWorldVisuals()->Shutdown();
+	GetWeather()->Shutdown();
 	GetRemovals()->Shutdown();
 	GetSkinChanger()->Shutdown();
 

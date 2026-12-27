@@ -204,7 +204,7 @@ float Autowall::ScaleDamage(float Damage, int HitGroup, CEntity* Target, const C
 }
 
 Autowall::Result Autowall::Simulate(CEntity* Local, const CCSWeaponInfo* Info, int WeaponType,
-	const Vector& Start, const Vector& Point, CEntity* Target, int HitGroup)
+	const Vector& Start, const Vector& Point, CEntity* Target, int HitGroup, bool AllowPenetration, float MinWallDamage)
 {
 	Result Out;
 	if (!Info || !Target) return Out;
@@ -250,6 +250,7 @@ Autowall::Result Autowall::Simulate(CEntity* Local, const CCSWeaponInfo* Info, i
 			Out.Penetrations = MaxPenetrations - PenCount;
 			return Out;
 		}
+		if (!AllowPenetration || Penetration <= 0.f || PenCount <= 0) return Out;
 
 		// ---- material at the entrance ----
 		const SurfaceData* EnterSurface = I->PhysicsProps->GetSurfaceData(Enter.Surface.SurfaceProps);
@@ -268,8 +269,11 @@ Autowall::Result Autowall::Simulate(CEntity* Local, const CCSWeaponInfo* Info, i
 		const bool IsNodraw = (Enter.Surface.Flags & SURF_NODRAW) != 0;
 		const bool SoftEntrance = HitGrate || IsNodraw || EnterMaterial == CHAR_TEX_GLASS || EnterMaterial == CHAR_TEX_GRATE;
 
-		if (PenCount == 0 && !SoftEntrance) return Out;
-		if (Penetration <= 0.f || PenCount <= 0) return Out;
+		if (PenCount <= 0) return Out;
+
+		// Every remaining wall and range falloff can only lower this damage.
+		if (MinWallDamage > 1.f && Info->RangeModifier <= 1.f
+			&& ScaleDamage(Damage, HitGroup, Target, Info) < MinWallDamage) return Out;
 
 		Vector ExitEnd;
 		CGameTrace Exit;

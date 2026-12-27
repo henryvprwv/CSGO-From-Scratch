@@ -10,13 +10,16 @@
 #include <Core/Config/ConfigFile.h>
 #include <Features/Aim/ShotLog.h>
 #include <Features/Visuals/Visuals.h>
+#include <Features/Visuals/WorldVisuals.h>
 #include <Core/Config/Keybinds.h>
 #include <Features/Visuals/Chams.h>
 #include <Features/AntiAim/AntiAim.h>
+#include <Features/Misc/Misc.h>
 #include <Features/Skins/SkinChanger.h>
 #include "Widgets.h"
 #include <Core/Assets/GameAssets.h>
 
+#include <array>
 #include <string>
 #include <vector>
 
@@ -29,6 +32,29 @@ namespace
 		ImGui::SameLine();
 		ImGui::AlignTextToFramePadding();
 		ImGui::TextUnformatted(Label);
+	}
+
+	void DrawSkyboxPicker(std::string& Selection)
+	{
+		GameAssets::Start();
+		const bool IndexFinished = GameAssets::Ready() || GameAssets::Failed();
+		if (!ImGui::BeginCombo("Skybox", Selection.empty() ? "Map default" : Selection.c_str())) return;
+
+		if (ImGui::Selectable("Map default", Selection.empty())) Selection.clear();
+		if (Selection.empty()) ImGui::SetItemDefaultFocus();
+		if (IndexFinished)
+		{
+			static const auto Names = GameAssets::Skyboxes();
+			for (const auto& Name : Names)
+			{
+				if (ImGui::Selectable(Name.c_str(), Selection == Name)) Selection = Name;
+				if (Selection == Name) ImGui::SetItemDefaultFocus();
+			}
+			if (Names.empty()) ImGui::TextDisabled("No skyboxes found");
+		}
+		else
+			ImGui::TextDisabled("Loading skyboxes...");
+		ImGui::EndCombo();
 	}
 
 	void DrawConfigTab()
@@ -192,7 +218,10 @@ void Menu::Render(IDirect3DDevice9* Device)
 	GetShotLog()->Draw();
 
 	if (Open)
+	{
 		Draw();
+		GetWorldVisuals()->SetSkyboxSelection(GetConfig()->World.SkyboxName);
+	}
 
 	ImGui::EndFrame();
 	ImGui::Render();
@@ -330,185 +359,172 @@ void Menu::Draw()
 		{
 			auto& S = GetConfig()->Aim;
 
-			UI::Section("Trigger bot");
-			UI::Toggle("Enabled##Trigger", &S.TriggerBot.Enabled, &S.TriggerBot.Bind);
-
-			ImGui::BeginDisabled(!S.TriggerBot.Enabled);
+			UI::Toggle("Trigger bot", &S.TriggerBot.Enabled, &S.TriggerBot.Bind);
+			UI::Options("Trigger bot", [&]
 			{
-
 				UI::Toggle("Auto stop", &S.TriggerBot.AutoStop);
 				UI::Toggle("Auto scope", &S.TriggerBot.AutoScope);
-			}
-			ImGui::EndDisabled();
-
-			UI::Section("Recoil");
+			});
 			UI::Toggle("Recoil control", &S.RecoilControl);
 
-			UI::Section("Backtrack");
-			UI::Toggle("Enabled##Backtrack", &S.Backtrack.Enabled, &S.Backtrack.Bind);
+			UI::Toggle("Backtrack", &S.Backtrack.Enabled, &S.Backtrack.Bind);
 			ImGui::SetItemTooltip("When you shoot, hits the enemy where they were a few ticks ago if that is closer to your crosshair. The trigger bot also fires at these old positions.");
-
-			ImGui::BeginDisabled(!S.Backtrack.Enabled);
+			UI::Options("Backtrack", [&]
 			{
 				UI::SliderFloat("Max time", &S.Backtrack.MaxTime, 0.f, 0.4f, "%.3f s");
-				UI::SliderFloat("FOV##Backtrack", &S.Backtrack.Fov, 1.f, 30.f, "%.0f deg");
 				UI::Toggle("Draw records", &S.Backtrack.Draw);
-				ImGui::SameLine(200.f);
-				ImGui::ColorEdit4("##BacktrackColor", S.Backtrack.Color, ColorFlags);
-			}
-			ImGui::EndDisabled();
+				UI::Options("Draw records", [&]
+				{
+					ImGui::ColorEdit4("Color", S.Backtrack.Color, ColorFlags);
+				});
+			});
 
-			UI::Section("Ragebot");
-			UI::Toggle("Enabled##Rage", &S.Rage.Enabled, &S.Rage.Bind);
-			ImGui::SetItemTooltip("Finds the best spot on every enemy (through walls too), aims at it and shoots. With backtrack on it also tries the oldest position the server still accepts.");
+			ImGui::Separator();
+			auto& R = S.Rage;
+			UI::Toggle("Ragebot", &R.Enabled, &R.Bind);
+			ImGui::SetItemTooltip("Finds the best spot on every enemy (through walls too), aims at it and shoots. With backtrack on it tries every valid historical position and falls back when hit chance fails.");
+			UI::Toggle("Silent", &R.Silent);
+			ImGui::SameLine(200.f);
+			UI::Toggle("Auto fire", &R.AutoFire);
 
-			ImGui::BeginDisabled(!S.Rage.Enabled);
+			static const char* TargetModes[] = { "Closest to crosshair", "Most damage", "Lowest health" };
+			UI::Combo("Target", &R.Target, TargetModes, IM_ARRAYSIZE(TargetModes));
+			UI::MultiCombo("Hitboxes", {
+				{ "Head", &R.Head }, { "Chest", &R.Chest }, { "Stomach", &R.Stomach },
+				{ "Arms", &R.Arms }, { "Legs", &R.Legs }, { "Feet", &R.Feet },
+			});
+			UI::Toggle("Show aim point", &R.ShowAim);
+			ImGui::SetItemTooltip("Red marks the aim point. Orange marks a target found by scope ahead.");
+			UI::Toggle("Show multipoints", &R.ShowPoints);
+			ImGui::SetItemTooltip("Draws the hitbox points scanned by the ragebot.");
+			UI::Options("Multipoints", [&]
 			{
-
-				UI::Toggle("Silent", &S.Rage.Silent);
-				ImGui::SameLine(200.f);
-				UI::Toggle("Auto fire", &S.Rage.AutoFire);
-				UI::SliderFloat("FOV##Rage", &S.Rage.Fov, 1.f, 180.f, "%.0f deg");
-
-				static const char* TargetModes[] = { "Closest to crosshair", "Most damage", "Lowest health" };
-				UI::Combo("Target", &S.Rage.Target, TargetModes, IM_ARRAYSIZE(TargetModes));
-
-				ImGui::TextUnformatted("Hitboxes");
-				UI::Toggle("Head", &S.Rage.Head);       ImGui::SameLine(140.f);
-				UI::Toggle("Chest", &S.Rage.Chest);     ImGui::SameLine(280.f);
-				UI::Toggle("Stomach", &S.Rage.Stomach);
-				UI::Toggle("Arms", &S.Rage.Arms);       ImGui::SameLine(140.f);
-				UI::Toggle("Legs", &S.Rage.Legs);       ImGui::SameLine(280.f);
-				UI::Toggle("Feet", &S.Rage.Feet);
-
-				UI::SliderFloat("Head scale", &S.Rage.HeadScale, 0.f, 0.95f, "%.2f");
+				UI::SliderFloat("Head scale", &R.HeadScale, 0.f, 0.95f, "%.2f");
 				ImGui::SetItemTooltip("Multipoint: how far towards the edge of the hitbox extra points go. 0 = centre only.");
-				UI::SliderFloat("Body scale", &S.Rage.BodyScale, 0.f, 0.95f, "%.2f");
-				UI::Toggle("Show aim point", &S.Rage.ShowAim);
-				ImGui::SetItemTooltip("Red marker (and a line from your crosshair) on the point the ragebot aims at.\nOrange: a target it is scoping for from where you will be (scope ahead).");
-				UI::Toggle("Show multipoints", &S.Rage.ShowPoints);
-				ImGui::SetItemTooltip("Draws the points the ragebot scans on the enemies: hitbox centres bright, multipoints dimmer,\nthe point it aims at in red. Only while the ragebot is scanning (gun out, enemy in its FOV).");
-				ImGui::SameLine(200.f);
-				ImGui::ColorEdit4("##PointColor", S.Rage.PointColor, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar);
+				UI::SliderFloat("Body scale", &R.BodyScale, 0.f, 0.95f, "%.2f");
+				ImGui::ColorEdit4("Point color", R.PointColor, ColorFlags);
+			});
 
-				UI::Toggle("Auto wall", &S.Rage.AutoWall);
-				UI::SliderInt("Min damage", &S.Rage.MinDamage, 1, 120);
-				ImGui::BeginDisabled(!S.Rage.AutoWall);
-				UI::SliderInt("Min damage (wall)", &S.Rage.MinDamageWall, 1, 120);
-				ImGui::EndDisabled();
-				UI::Toggle("Lethal override", &S.Rage.LethalOverride);
-				ImGui::SetItemTooltip("Shoot whenever the damage kills, even below min damage.");
-				ImGui::SameLine(200.f);
-				UI::Toggle("Prefer body", &S.Rage.PreferBody);
-				ImGui::SetItemTooltip("If a body shot kills, take it over a head shot.");
+			UI::Toggle("Auto wall", &R.AutoWall);
+			UI::Options("Auto wall", [&]
+			{
+				UI::SliderInt("Min damage (wall)", &R.MinDamageWall, 1, 120);
+			});
+			UI::SliderInt("Min damage", &R.MinDamage, 1, 120);
+			UI::Toggle("Lethal override", &R.LethalOverride);
+			ImGui::SetItemTooltip("Shoot whenever the damage kills, even below min damage.");
+			ImGui::SameLine(200.f);
+			UI::Toggle("Prefer body", &R.PreferBody);
+			ImGui::SetItemTooltip("If a body shot kills, take it over a head shot.");
 
-				UI::SliderInt("Hit chance", &S.Rage.HitChance, 0, 100, "%d%%");
-				UI::SliderInt("Samples", &S.Rage.HitChanceSamples, 16, 256);
-				UI::Toggle("Hit chance needs damage", &S.Rage.HitChanceDamage);
-				ImGui::SetItemTooltip("A spread ray only counts as a hit if the bullet gets through the walls on its way and still does your min damage.\nOff: any ray that touches the target's hitboxes counts (faster, but walls and arm / leg grazes count as hits).");
-				UI::Toggle("Shot log", &S.Rage.ShotLog);
-				ImGui::SetItemTooltip("Top left of the screen (and the console): every ragebot shot, hit or missed, and why.\nresolver: the bullet went through where the hitboxes were and did nothing (desync / fake angles).\nspread: inaccuracy threw it off.  wall: it stopped in a wall the autowall thought it would get through.");
-				ImGui::SameLine(200.f);
-				UI::Toggle("Console: only KING", &S.Rage.ConsoleOnlyLogs);
-				ImGui::SetItemTooltip("The game console (~) only shows lines with [KING] in them; everything the game prints is hidden.\nUses con_filter_enable / con_filter_text; your own values come back when this is turned off or the cheat unloads.");
-				UI::Toggle("Auto stop", &S.Rage.AutoStop);
-				ImGui::SameLine(200.f);
-				UI::Toggle("Auto scope", &S.Rage.AutoScope);
-				ImGui::BeginDisabled(!S.Rage.AutoScope);
-				UI::SliderFloat("Scope ahead", &S.Rage.ScopeAhead, 0.f, 0.5f, "%.2f s");
-				ImGui::SetItemTooltip("Quick scope: also checks from where your eye will be this far ahead (your current speed),\nso it scopes while you are still peeking and the shot is ready when you get there. 0 = only from where you are.");
-				ImGui::EndDisabled();
-				ImGui::BeginDisabled(!S.Rage.AutoStop);
-				static const char* StopModes[] = { "Full stop", "Slow walk" };
-				UI::Combo("Auto stop mode", &S.Rage.AutoStopMode, StopModes, IM_ARRAYSIZE(StopModes));
-				ImGui::SetItemTooltip("Full stop: brakes to a standstill before the shot.\nSlow walk: keeps you moving the way you are going, just under the speed where the gun starts losing accuracy (34%% of the weapon's speed).");
-				ImGui::EndDisabled();
-			}
-			ImGui::EndDisabled();
+			UI::SliderInt("Hit chance", &R.HitChance, 0, 100, "%d%%");
+			UI::Options("Hit chance", [&]
+			{
+				UI::SliderInt("Samples", &R.HitChanceSamples, 16, 256);
+				UI::Toggle("Hit chance needs damage", &R.HitChanceDamage);
+				ImGui::SetItemTooltip("A sampled shot must also meet the minimum damage to count as a hit.");
+			});
 
+			UI::Toggle("Shot log", &R.ShotLog);
+			ImGui::SetItemTooltip("Shows each ragebot shot, whether it hit, and why it missed.");
+			UI::Options("Shot log", [&]
+			{
+				UI::Toggle("Console: only KING", &R.ConsoleOnlyLogs);
+				ImGui::SetItemTooltip("Filters the game console to KING messages while enabled.");
+			});
+
+			UI::Toggle("Auto stop", &R.AutoStop);
+			UI::Options("Auto stop", [&]
+			{
+				static const char* StopModes[] = { "Full stop", "Slow walk", "Accuracy stop" };
+				UI::Combo("Mode", &R.AutoStopMode, StopModes, IM_ARRAYSIZE(StopModes));
+				ImGui::SetItemTooltip("Full stop brakes to a standstill.\nSlow walk uses your chosen speed.\nAccuracy stop brakes to the weapon's accurate movement speed.");
+				if (R.AutoStopMode == Config::RageStopSlowWalk)
+				{
+					UI::SliderInt("Slow walk speed", &R.SlowWalkSpeed, 10, 25, "%d%%");
+					ImGui::SetItemTooltip("Percentage of the weapon's movement speed.");
+				}
+				UI::Toggle("Air auto stop", &R.AirAutoStop);
+				ImGui::SetItemTooltip("Brakes in the air if stopping horizontal movement is predicted to meet your hit chance.");
+			});
+
+			UI::Toggle("Auto scope", &R.AutoScope);
+			UI::Options("Auto scope", [&]
+			{
+				UI::SliderFloat("Scope ahead", &R.ScopeAhead, 0.f, 0.5f, "%.2f s");
+				ImGui::SetItemTooltip("Scans from where your eye will be this far ahead. 0 uses your current position.");
+			});
 		}
 
 		if (SelectedTab == 1)
 		{
 			auto& S = GetConfig()->AntiAim;
-
-			UI::Toggle("Enabled##AntiAim", &S.Enabled, &S.Bind);
+			UI::Toggle("Anti-aim", &S.Enabled, &S.Bind);
 			ImGui::SetItemTooltip("Turns the angles the server gets away from where you look. Your screen doesn't move. Off while shooting, knifing, using, throwing and on ladders.");
+			static const char* Pitches[] = { "Off", "Down", "Up", "Zero", "Jitter" };
+			UI::Combo("Pitch", &S.Pitch, Pitches, IM_ARRAYSIZE(Pitches));
 
-			ImGui::BeginDisabled(!S.Enabled);
+			static const char* Bases[] = { "View angles", "At targets" };
+			UI::Combo("Yaw base", &S.YawBase, Bases, IM_ARRAYSIZE(Bases));
+			ImGui::SetItemTooltip("At targets: the yaw is relative to the enemy closest to your crosshair.");
+
+			static const char* Yaws[] = { "Off", "Backward", "Spin", "Jitter", "Sideways" };
+			UI::Combo("Yaw", &S.Yaw, Yaws, IM_ARRAYSIZE(Yaws));
+			UI::Options("Yaw", [&]
 			{
-				static const char* Pitches[] = { "Off", "Down", "Up", "Zero", "Jitter" };
-				UI::Combo("Pitch", &S.Pitch, Pitches, IM_ARRAYSIZE(Pitches));
-
-				static const char* Bases[] = { "View angles", "At targets" };
-				UI::Combo("Yaw base", &S.YawBase, Bases, IM_ARRAYSIZE(Bases));
-				ImGui::SetItemTooltip("At targets: the yaw is relative to the enemy closest to your crosshair.");
-
-				static const char* Yaws[] = { "Off", "Backward", "Spin", "Jitter", "Sideways" };
-				UI::Combo("Yaw", &S.Yaw, Yaws, IM_ARRAYSIZE(Yaws));
-
 				UI::SliderFloat("Yaw offset", &S.YawOffset, -180.f, 180.f, "%.0f deg");
-
 				ImGui::BeginDisabled(S.Yaw != 3);
+				static const char* JitterPatterns[] = { "Two-way", "Three-way", "Random" };
+				UI::Combo("Jitter pattern", &S.JitterPattern, JitterPatterns, IM_ARRAYSIZE(JitterPatterns));
 				UI::SliderFloat("Jitter range", &S.JitterRange, 0.f, 180.f, "%.0f deg");
+				ImGui::SetItemTooltip("Total yaw spread around the backward angle.");
+				UI::SliderInt("Jitter interval", &S.JitterInterval, 1, MaxJitterInterval, "%d ticks");
+				ImGui::SetItemTooltip("How many command ticks each angle is held.");
 				ImGui::EndDisabled();
-
 				ImGui::BeginDisabled(S.Yaw != 2);
 				UI::SliderFloat("Spin speed", &S.SpinSpeed, -60.f, 60.f, "%.0f deg/tick");
 				ImGui::EndDisabled();
+			});
 
-				static const char* Sides[] = { "none", "left", "right", "back" };
-				ImGui::Text("Manual side: %s", Sides[GetAntiAim()->GetManualSide()]);
-				ImGui::SetItemTooltip("Press a manual key to face that way; press it again to go back to the yaw above.");
-				KeyRow("Manual left", "##ManualLeft", &S.ManualLeft, "None");
-				KeyRow("Manual right", "##ManualRight", &S.ManualRight, "None");
-				KeyRow("Manual back", "##ManualBack", &S.ManualBack, "None");
-			}
-			ImGui::EndDisabled();
+			static const char* Sides[] = { "none", "left", "right", "back" };
+			ImGui::Text("Manual side: %s", Sides[GetAntiAim()->GetManualSide()]);
+			ImGui::SetItemTooltip("Press a manual key to face that way; press it again to go back to the yaw above.");
+			KeyRow("Manual left", "##ManualLeft", &S.ManualLeft, "None");
+			KeyRow("Manual right", "##ManualRight", &S.ManualRight, "None");
+			KeyRow("Manual back", "##ManualBack", &S.ManualBack, "None");
 
+			ImGui::Separator();
 			auto& F = GetConfig()->FakeLag;
-			UI::Section("Fake lag");
 			UI::Toggle("Fake lag", &F.Enabled, &F.Bind);
 			ImGui::SetItemTooltip("Holds your commands back for a few ticks, then sends them together. The server sees you freeze for that time.");
-
-			ImGui::BeginDisabled(!F.Enabled);
+			UI::Options("Fake lag", [&]
 			{
 				static const char* Modes[] = { "Static", "Adaptive", "Random" };
-				UI::Combo("Mode##FakeLag", &F.Mode, Modes, IM_ARRAYSIZE(Modes));
+				UI::Combo("Mode", &F.Mode, Modes, IM_ARRAYSIZE(Modes));
 				ImGui::SetItemTooltip("Static: the same delay every cycle.\nAdaptive: more delay the faster you move.\nRandom: a random delay up to the limit each cycle.");
-
 				UI::SliderInt("Choke", &F.Choke, 1, 14, "%d ticks");
 				ImGui::SetItemTooltip("Maximum number of commands held back before one is sent.");
-
 				static const char* Triggers[] = { "Always", "Standing", "Moving", "In the air" };
-				UI::Combo("Trigger##FakeLag", &F.Trigger, Triggers, IM_ARRAYSIZE(Triggers));
-
-
+				UI::Combo("Trigger", &F.Trigger, Triggers, IM_ARRAYSIZE(Triggers));
 				UI::Toggle("Send on attack / use", &F.SendOnAttack);
-				ImGui::SetItemTooltip("Sends held commands right away when you shoot, scope, knife or use something, and for a moment after you switch weapons, reload, jump or land.\nTurn it off if you want the delay everywhere. Keeps animations from restarting and the player from snapping.");
-			}
-			ImGui::EndDisabled();
+				ImGui::SetItemTooltip("Sends held commands right away when you shoot, scope, knife or use something, and briefly after changing weapons, reloading, jumping or landing.");
+			});
 
 			auto& D = GetConfig()->FakeDuck;
-			UI::Section("Fake duck");
 			UI::Toggle("Fake duck", &D.Enabled, &D.Bind);
-			ImGui::SetItemTooltip("While active: chokes 14 commands and sends them as one batch. In every batch you stand up once (the command that can shoot)\nand crouch for the rest, so others see you crouched while your shots leave from standing height.\nOnly on the ground, and it overrides fake lag.");
-
-			ImGui::BeginDisabled(!D.Enabled);
+			ImGui::SetItemTooltip("Applies only on the ground and overrides fake lag. Batches crouched commands with one standing command for shooting.");
+			UI::Options("Fake duck", [&]
 			{
 				UI::Toggle("Keep view at standing height", &D.FixView);
 				ImGui::SetItemTooltip("Your camera stays where your eyes are when you shoot instead of going up and down.");
 				UI::Toggle("Shoot at the top only", &D.ShootAtTop);
-				ImGui::SetItemTooltip("Shots only go out on the batch's standing command (one per batch, about 4 a second at 64 tick).\nWithout it, a shot on any other command leaves from crouched height.");
-			}
-			ImGui::EndDisabled();
-
+				ImGui::SetItemTooltip("Shots only go out on the batch's standing command.");
+			});
 		}
 
 		if (SelectedTab == 2)
 		{
 			auto& S = GetConfig()->Movement;
-
 			UI::Toggle("Bunny hop", &S.BunnyHop, &S.BunnyHopBind);
 			UI::Toggle("Edge jump", &S.EdgeJump, &S.EdgeJumpBind);
 			UI::Toggle("Fast ladder", &S.FastLadder, &S.FastLadderBind);
@@ -521,199 +537,191 @@ void Menu::Draw()
 			ImGui::Combo("Auto strafe", &S.AutoStrafe, StrafeModes, IM_ARRAYSIZE(StrafeModes));
 			Keybinds::AttachFeature(&S.AutoStrafeBind, "Auto strafe");
 			ImGui::SetItemTooltip("View angles: strafes the way you turn the mouse.\nDirectional: gains speed towards where W/A/S/D point (forward with no key), no mouse needed.");
-			ImGui::BeginDisabled(S.AutoStrafe == 0);
-			UI::Toggle("Stop on Shift", &S.StrafeStopOnShift);
-			ImGui::SetItemTooltip("Holding Shift (walk) pauses the auto strafer.");
-			ImGui::EndDisabled();
+			UI::Options("Auto strafe", [&]
+			{
+				UI::Toggle("Stop on Shift", &S.StrafeStopOnShift);
+				ImGui::SetItemTooltip("Holding Shift (walk) pauses the auto strafer.");
+			});
 
 			auto& Q = GetConfig()->QuickPeek;
-			UI::Section("Quick peek assist");
 			UI::Toggle("Quick peek", &Q.Enabled, &Q.Bind);
 			ImGui::SetItemTooltip("Turn it on (hold / toggle the key) where you stand, peek, and after you shoot it walks you back to that spot.");
-			ImGui::SameLine(200.f);
-			ImGui::ColorEdit4("##QuickPeekColor", Q.Color, ColorFlags);
-
-			ImGui::BeginDisabled(!Q.Enabled);
+			UI::Options("Quick peek", [&]
 			{
 				UI::Toggle("Return when keys released", &Q.ReturnOnRelease);
 				ImGui::SetItemTooltip("Also walks back as soon as you let go of W/A/S/D, without shooting.");
 				UI::Toggle("Draw spot", &Q.Draw);
-			}
-			ImGui::EndDisabled();
-
+				UI::Options("Draw spot", [&]
+				{
+					ImGui::ColorEdit4("Color", Q.Color, ColorFlags);
+				});
+			});
 		}
 
 		if (SelectedTab == 3)
 		{
 			auto& S = GetConfig()->ESP;
-
 			UI::Toggle("ESP", &S.Enabled, &S.Bind);
-
-			ImGui::BeginDisabled(!S.Enabled);
+			UI::Options("ESP", [&]
 			{
+				auto ColoredToggle = [&](const char* Label, bool& Enabled, float* Color)
+				{
+					UI::Toggle(Label, &Enabled);
+					UI::Options(Label, [&]
+					{
+						ImGui::ColorEdit4("Color", Color, ColorFlags);
+					});
+				};
+
 				UI::Toggle("Teammates", &S.Teammates);
 				ImGui::SetItemTooltip("Off: only enemies are drawn.");
-				UI::Toggle("Box", &S.Box);
-				ImGui::SameLine(200.f);
-				ImGui::ColorEdit4("##BoxColor", S.BoxColor, ColorFlags);
-
-				UI::Toggle("Snaplines", &S.Snaplines);
-				ImGui::SameLine(200.f);
-				ImGui::ColorEdit4("##SnaplineColor", S.SnaplineColor, ColorFlags);
-
+				ColoredToggle("Box", S.Box, S.BoxColor);
+				ColoredToggle("Snaplines", S.Snaplines, S.SnaplineColor);
 				UI::Toggle("Health bar", &S.HealthBar);
-
-				UI::Toggle("Weapon icon", &S.WeaponIcon);
-				ImGui::SetItemTooltip("The kill feed icon of the gun they hold, under the box (from the game's own files).");
-				ImGui::SameLine(200.f);
-				ImGui::ColorEdit4("##WeaponIconColor", S.WeaponIconColor, ColorFlags);
-
+				ColoredToggle("Weapon icon", S.WeaponIcon, S.WeaponIconColor);
 				UI::Toggle("Bomb carrier", &S.BombCarrier);
 				ImGui::SetItemTooltip("A C4 icon next to whoever has the bomb.");
-			}
-			ImGui::EndDisabled();
+			});
 
-			// ---------------- bomb
+			auto& B = S.Bomb;
+			UI::Toggle("Bomb ESP", &B.Enabled, &B.Bind);
+			ImGui::SetItemTooltip("The planted bomb (site, time left, who is defusing and if they make it) and the dropped bomb.");
+			UI::Options("Bomb ESP", [&]
 			{
-				auto& B = S.Bomb;
-				UI::Section("Bomb");
-				UI::Toggle("Bomb ESP", &B.Enabled, &B.Bind);
-				ImGui::SetItemTooltip("The planted bomb (site, time left, who is defusing and if they make it) and the dropped bomb.");
-				ImGui::SameLine(200.f);
-				ImGui::ColorEdit4("##BombColor", B.Color, ColorFlags);
-				ImGui::BeginDisabled(!B.Enabled);
+				ImGui::ColorEdit4("Color", B.Color, ColorFlags);
 				UI::Toggle("Timer bar", &B.Timer);
 				ImGui::SetItemTooltip("Top of the screen while the bomb ticks: time left, the defuse, and your damage.");
-				ImGui::SameLine(200.f);
 				UI::Toggle("Bomb damage", &B.Damage);
 				ImGui::SetItemTooltip("What the explosion would do to you where you stand (armor counted).\nAssumes the usual 500 bomb damage; a few maps set their own.");
-				ImGui::EndDisabled();
-			}
+			});
 
-			// ---------------- glow
+			auto& G = GetConfig()->Glow;
+			UI::Toggle("Glow", &G.Enabled, &G.Bind);
+			UI::Options("Glow", [&]
 			{
-				auto& G = GetConfig()->Glow;
-
-				UI::Section("Glow");
-				UI::Toggle("Glow", &G.Enabled, &G.Bind);
-				ImGui::SameLine(200.f);
-				ImGui::ColorEdit4("##GlowColor", G.Color, ColorFlags);
-
-				ImGui::BeginDisabled(!G.Enabled);
+				ImGui::ColorEdit4("Enemy color", G.Color, ColorFlags);
+				UI::Toggle("Teammates", &G.Teammates);
+				UI::Options("Teammate glow", [&]
 				{
-					UI::Toggle("Teammates##Glow", &G.Teammates);
-					ImGui::SameLine(200.f);
-					ImGui::ColorEdit4("##GlowTeamColor", G.TeamColor, ColorFlags);
+					ImGui::ColorEdit4("Color", G.TeamColor, ColorFlags);
+				});
+				static constexpr const char* Styles[] = { "Outline", "Rim", "Edge", "Edge pulse" };
+				UI::Combo("Style", &G.Style, Styles, IM_ARRAYSIZE(Styles));
+				UI::Toggle("Only behind walls", &G.OnlyBehindWalls);
+			});
 
-					static constexpr const char* Styles[] = { "Outline", "Rim", "Edge", "Edge pulse" };
-					UI::Combo("Style", &G.Style, Styles, IM_ARRAYSIZE(Styles));
-					UI::Toggle("Only behind walls", &G.OnlyBehindWalls);
-				}
-				ImGui::EndDisabled();
-			}
-
-			// ---------------- chams
+			auto& C = GetConfig()->Chams;
+			UI::Toggle("Chams", &C.Enabled, &C.Bind);
+			UI::Options("Chams", [&]
 			{
-				auto& C = GetConfig()->Chams;
-
-				UI::Section("Chams");
-				UI::Toggle("Chams", &C.Enabled, &C.Bind);
-
-				ImGui::BeginDisabled(!C.Enabled);
+				UI::Toggle("Teammates", &C.Teammates);
+				auto Layer = [&](const char* Name, Config::ChamsLayer& L, const char* Hint)
 				{
-					UI::Toggle("Teammates##Chams", &C.Teammates);
-
-					auto Layer = [&](const char* Name, Config::ChamsLayer& L)
+					UI::Toggle(Name, &L.Enabled);
+					ImGui::SetItemTooltip("%s", Hint);
+					UI::Options(Name, [&]
 					{
-						ImGui::PushID(Name);
-						UI::Toggle(Name, &L.Enabled);
-						ImGui::SameLine(200.f);
-						ImGui::ColorEdit4("##Color", L.Color, ColorFlags);
-
-						ImGui::BeginDisabled(!L.Enabled);
-						ImGui::Indent();
 						UI::Combo("Material", &L.Material, ChamsMaterialNames, ChamsMaterialCount);
+						ImGui::ColorEdit4("Color", L.Color, ColorFlags);
 						UI::Toggle("Wireframe", &L.Wireframe);
-						ImGui::Unindent();
-						ImGui::EndDisabled();
-						ImGui::PopID();
-					};
+					});
+				};
+				Layer("Behind walls", C.Hidden, "Uses the scene's occlusion setting while active.");
+				Layer("Visible", C.Visible, "Off = the player's normal textures.");
+				Layer("Overlay", C.Overlay, "Drawn on top of the visible layer (or the normal textures).");
+			});
 
-					Layer("Behind walls", C.Hidden);
-					Layer("Visible", C.Visible);
-					ImGui::SetItemTooltip("Off = the player's normal textures.");
-					Layer("Overlay", C.Overlay);
-					ImGui::SetItemTooltip("Drawn on top of the visible layer (or the normal textures).");
-				}
-				ImGui::EndDisabled();
-			}
-
+			UI::Section("Removals");
+			auto& R = GetConfig()->Removals;
+			UI::Toggle("No flash", &R.Flash, &R.FlashBind);
+			UI::Toggle("No smoke", &R.Smoke, &R.SmokeBind);
+			ImGui::SetItemTooltip("Hides smoke particles and the grey screen inside a smoke.");
+			UI::Toggle("No scope overlay", &R.Scope, &R.ScopeBind);
+			ImGui::SetItemTooltip("Removes the black sniper scope and its blur.");
+			UI::Options("No scope overlay", [&]
 			{
-				auto& R = GetConfig()->Removals;
-				UI::Section("Removals");
-				UI::Toggle("No flash", &R.Flash, &R.FlashBind);
-				UI::Toggle("No smoke", &R.Smoke, &R.SmokeBind);
-				ImGui::SetItemTooltip("Hides smoke particles and the grey screen inside a smoke.");
-				UI::Toggle("No scope overlay", &R.Scope, &R.ScopeBind);
-				ImGui::SetItemTooltip("Removes the black sniper scope and its blur.");
-				UI::Toggle("No visual recoil", &R.VisualRecoil, &R.VisualRecoilBind);
-				ImGui::SetItemTooltip("Your screen doesn't kick when you shoot or get hit. Spray still goes where it goes.");
-				ImGui::BeginDisabled(!R.Scope);
 				UI::Toggle("Scope lines", &R.ScopeLines);
-				ImGui::SameLine(200.f);
-				ImGui::ColorEdit4("##ScopeLineColor", R.ScopeLineColor, ColorFlags);
-				ImGui::EndDisabled();
-			}
+				ImGui::ColorEdit4("Line color", R.ScopeLineColor, ColorFlags);
+			});
+			UI::Toggle("No visual recoil", &R.VisualRecoil, &R.VisualRecoilBind);
+			ImGui::SetItemTooltip("Your screen doesn't kick when you shoot or get hit. Spray still goes where it goes.");
 
+			UI::Section("World and camera");
+			auto& W = GetConfig()->World;
+			DrawSkyboxPicker(W.SkyboxName);
+			if (!W.SkyboxName.empty() && GetWorldVisuals()->IsSkyboxUnavailable())
+				ImGui::TextDisabled("Skybox unavailable. Using map default.");
+
+			auto& Gear = S.DroppedGear;
+			UI::Toggle("Dropped gear labels", &Gear.Enabled, &Gear.Bind);
+			ImGui::SetItemTooltip("Marks nearby dropped weapons and defuse kits.");
+			UI::Options("Dropped gear labels", [&]
 			{
-				auto& W = GetConfig()->World;
-				UI::Section("World");
-				UI::Toggle("World visuals", &W.Enabled, &W.Bind);
-				ImGui::SetItemTooltip("Changes how the map is drawn (colour and opacity of world, props and sky).");
-				ImGui::BeginDisabled(!W.Enabled);
+				UI::SliderInt("Range", &Gear.Range, 200, 2500, "%d u");
+				UI::SliderInt("Label limit", &Gear.LabelLimit, 1, 16);
+				ImGui::ColorEdit4("Color", Gear.Color, ColorFlags);
+			});
+
+			UI::Toggle("World visuals", &W.Enabled, &W.Bind);
+			ImGui::SetItemTooltip("Changes how the map is drawn (colour and opacity of world, props and sky).");
+			UI::Options("World visuals", [&]
+			{
 				UI::Toggle("Night mode", &W.Night);
-				ImGui::SameLine(200.f);
-				ImGui::SetNextItemWidth(160.f);
-				UI::SliderFloat("##NightAmount", &W.NightAmount, 0.f, 1.f, "darkness %.2f");
+				UI::Options("Night mode", [&]
+				{
+					UI::SliderFloat("Darkness", &W.NightAmount, 0.f, 1.f, "%.2f");
+				});
 				UI::Toggle("Darken props too", &W.Props);
 				UI::Toggle("World tint", &W.Tint);
-				ImGui::SameLine(200.f);
-				ImGui::ColorEdit4("##WorldTint", W.TintColor, ColorFlags);
+				UI::Options("World tint", [&]
+				{
+					ImGui::ColorEdit4("Color", W.TintColor, ColorFlags);
+				});
 				UI::Toggle("Sky colour", &W.Sky);
-				ImGui::SameLine(200.f);
-				ImGui::ColorEdit4("##SkyColor", W.SkyColor, ColorFlags);
+				UI::Options("Sky colour", [&]
+				{
+					ImGui::ColorEdit4("Color", W.SkyColor, ColorFlags);
+					UI::Toggle("Tint replacement skybox", &W.TintReplacementSkybox);
+				});
 				UI::SliderFloat("Prop opacity", &W.PropAlpha, 0.05f, 1.f, "%.2f");
 				UI::SliderFloat("Wall opacity", &W.WallAlpha, 0.05f, 1.f, "%.2f");
 				ImGui::SetItemTooltip("Below 1 the map's walls and floors turn see-through.");
-				ImGui::EndDisabled();
-			}
+			});
 
+			auto& Weather = GetConfig()->Weather;
+			UI::Toggle("Weather", &Weather.Enabled, &Weather.Bind);
+			ImGui::SetItemTooltip("Particle weather: rain, snow or a thunderstorm.");
+			UI::Options("Weather", [&]
 			{
-				auto& F = GetConfig()->FovChanger;
-				UI::Section("FOV");
-				UI::Toggle("FOV changer", &F.Enabled, &F.Bind);
-				ImGui::SetItemTooltip("Changes the first-person camera FOV. The viewmodel follows it.");
+				static const char* Types[] = { "Particle rain", "Particle snow", "Thunderstorm" };
+				UI::Combo("Type", &Weather.Type, Types, IM_ARRAYSIZE(Types));
+				UI::SliderFloat("Density", &Weather.Density, 0.25f, 3.f, "%.2fx");
+				if (Weather.Type == 2)
+					UI::SliderInt("Lightning frequency", &Weather.LightningFrequency, 1, 10);
+				UI::Toggle("Lightning on kill", &Weather.LightningOnKill);
+				ImGui::SetItemTooltip("Strikes enemies you kill. Can run while Weather is off.");
+				if (Weather.Type != 1 || Weather.LightningOnKill)
+					UI::SliderFloat("Weather volume", &Weather.Volume, 0.f, 1.f, "%.2f");
+			});
 
-				ImGui::BeginDisabled(!F.Enabled);
-				{
-					UI::SliderFloat("FOV##FovChanger", &F.Fov, 40.f, 160.f, "%.0f deg");
-					ImGui::BeginDisabled(F.OverrideZoom);
-					UI::Toggle("Ignore while scoped", &F.IgnoreScoped);
-					ImGui::SetItemTooltip("Leaves the sniper zoom FOV alone while you are scoped in.");
-					ImGui::EndDisabled();
-				}
+			auto& F = GetConfig()->FovChanger;
+			UI::Toggle("FOV changer", &F.Enabled, &F.Bind);
+			ImGui::SetItemTooltip("Changes the first-person camera FOV. The viewmodel follows it.");
+			UI::Options("FOV changer", [&]
+			{
+				UI::SliderFloat("FOV", &F.Fov, 40.f, 160.f, "%.0f deg");
+				ImGui::BeginDisabled(F.OverrideZoom);
+				UI::Toggle("Ignore while scoped", &F.IgnoreScoped);
+				ImGui::SetItemTooltip("Leaves the sniper zoom FOV alone while you are scoped in.");
 				ImGui::EndDisabled();
-
-				UI::Toggle("Override zoom", &F.OverrideZoom);
-				ImGui::SetItemTooltip("Your own zoom for the 1st and 2nd scope level, as a share of your FOV (FOV changer's, or the game's).\n100%% = no zoom. Works with the FOV changer off too. Mouse sensitivity still follows the game's zoom.");
-				ImGui::BeginDisabled(!F.OverrideZoom);
-				{
-					UI::SliderFloat("1st zoom", &F.ZoomScale1, 0.05f, 1.f, "%.2fx FOV");
-					UI::SliderFloat("2nd zoom", &F.ZoomScale2, 0.05f, 1.f, "%.2fx FOV");
-				}
-				ImGui::EndDisabled();
-			}
-
+			});
+			UI::Toggle("Override zoom", &F.OverrideZoom);
+			ImGui::SetItemTooltip("Sets the 1st and 2nd scope levels as a share of your FOV. 100%% is no zoom. Mouse sensitivity follows the game's zoom.");
+			UI::Options("Override zoom", [&]
+			{
+				UI::SliderFloat("1st zoom", &F.ZoomScale1, 0.05f, 1.f, "%.2fx FOV");
+				UI::SliderFloat("2nd zoom", &F.ZoomScale2, 0.05f, 1.f, "%.2fx FOV");
+			});
 		}
 
 		if (SelectedTab == 4)
@@ -723,129 +731,126 @@ void Menu::Draw()
 
 		if (SelectedTab == 5)
 		{
+			auto& T = GetConfig()->Thirdperson;
+			UI::Toggle("Thirdperson", &T.Enabled, &T.Bind);
+			UI::Options("Thirdperson", [&]
 			{
-				auto& T = GetConfig()->Thirdperson;
-				UI::Section("Thirdperson");
-				UI::Toggle("Enabled##Thirdperson", &T.Enabled, &T.Bind);
-				ImGui::BeginDisabled(!T.Enabled);
-				{
-					UI::SliderFloat("Distance##Thirdperson", &T.Distance, 50.f, 300.f, "%.0f");
-				}
-				ImGui::EndDisabled();
-				UI::Section("Other");
-			}
+				UI::SliderFloat("Distance", &T.Distance, 50.f, 300.f, "%.0f");
+			});
 
 			auto& S = GetConfig()->Misc;
-
 			UI::Toggle("Health shot effect on kill", &S.KillHealthShotEffect);
+			UI::Toggle("Hit Marker", &S.Sounds);
+			UI::Options("Hit Marker", [&]
+			{
+				UI::Toggle("World hitmarker", &S.WorldHitMarker);
+				ImGui::SetItemTooltip("Shows a marker at the player you hit.");
+				UI::Toggle("Screen hitmarker", &S.ScreenHitMarker);
+				ImGui::SetItemTooltip("Shows a marker at the center of the screen.");
+				ImGui::Separator();
 
+				static constexpr auto Names = []
+				{
+					std::array<const char*, std::size(MiscSoundChoices)> Labels{};
+					for (std::size_t Index = 0; Index < Labels.size(); ++Index)
+						Labels[Index] = MiscSoundChoices[Index].Label;
+					return Labels;
+				}();
+
+				const bool HitEnabled = UI::Toggle("Play hit sound", &S.HitSound) && S.HitSound;
+				if (UI::Combo("Hit sound", &S.HitSoundChoice, Names.data(), static_cast<int>(Names.size())) || HitEnabled)
+					Misc::PlaySoundChoice(S.HitSoundChoice);
+
+				const bool KillEnabled = UI::Toggle("Play kill sound", &S.KillSound) && S.KillSound;
+				ImGui::SetItemTooltip("Plays the kill sound on a lethal hit, in place of the hit sound.");
+				if (UI::Combo("Kill sound", &S.KillSoundChoice, Names.data(), static_cast<int>(Names.size())) || KillEnabled)
+					Misc::PlaySoundChoice(S.KillSoundChoice);
+			});
 			UI::Toggle("Auto defuse", &S.AutoDefuse, &S.AutoDefuseBind);
-			ImGui::SetItemTooltip("CT: holds use on the planted bomb once you are in reach (62 units), aiming at it in the command only,\nso your screen doesn't move. While defusing, shots inside the defuse cone keep their own angles.");
-			ImGui::SameLine(200.f);
-			ImGui::BeginDisabled(!S.AutoDefuse);
-			UI::Toggle("Only if in time", &S.DefuseOnlyInTime);
-			ImGui::SetItemTooltip("Only starts when the defuse (5 s with a kit, 10 s without) can finish before the bomb goes off.");
-			ImGui::EndDisabled();
+			ImGui::SetItemTooltip("CT: holds use on the planted bomb once you are in reach (62 units), aiming at it in the command only.");
+			UI::Options("Auto defuse", [&]
+			{
+				UI::Toggle("Only if in time", &S.DefuseOnlyInTime);
+				ImGui::SetItemTooltip("Only starts when the defuse (5 s with a kit, 10 s without) can finish before the bomb goes off.");
+			});
 
 			UI::Toggle("Bullet tracers", &S.BulletTracers, &S.BulletTracersBind);
-			ImGui::SameLine(200.f);
-			ImGui::ColorEdit4("##TracerColor", S.TracerColor, ColorFlags);
-
-			UI::Section("Auto buy");
-			UI::Toggle("Auto buy", &S.AutoBuy);
-			ImGui::SetItemTooltip("Buys at the start of every round (freeze time). Needs the buy zone and the money.");
-			ImGui::BeginDisabled(!S.AutoBuy);
-			static const char* Primaries[] = { "None", "AWP", "SSG 08", "Auto sniper", "AK-47 / M4A4", "SG 553 / AUG" };
-			UI::Combo("Primary", &S.BuyPrimary, Primaries, IM_ARRAYSIZE(Primaries));
-			static const char* Secondaries[] = { "None", "Desert Eagle", "Dual Berettas", "P250", "Tec-9 / Five-SeveN" };
-			UI::Combo("Secondary", &S.BuySecondary, Secondaries, IM_ARRAYSIZE(Secondaries));
+			UI::Options("Bullet tracers", [&]
 			{
-				// utility: one dropdown, tick as many as you want (each is still its own config value)
-				struct Item { const char* Name; bool* Value; };
-				const Item Items[] = { { "Armor", &S.BuyArmor }, { "Defuser", &S.BuyDefuser }, { "Zeus", &S.BuyTaser },
-					{ "HE grenade", &S.BuyHE }, { "Molotov", &S.BuyMolotov }, { "Smoke", &S.BuySmoke }, { "Flash", &S.BuyFlash } };
+				ImGui::ColorEdit4("Color", S.TracerColor, ColorFlags);
+				UI::Toggle("Hits only", &S.TracerHitsOnly);
+				ImGui::SetItemTooltip("Shows a tracer for shots that damage a player.");
+			});
 
-				std::string Preview;
-				for (const Item& It : Items)
-					if (*It.Value) Preview += Preview.empty() ? It.Name : std::string(", ") + It.Name;
-				if (Preview.empty()) Preview = "None";
-
-				if (ImGui::BeginCombo("Utility", Preview.c_str()))
-				{
-					for (const Item& It : Items)
-						ImGui::Selectable(It.Name, It.Value, ImGuiSelectableFlags_DontClosePopups);
-					ImGui::EndCombo();
-				}
-				ImGui::SetItemTooltip("Click to tick / untick; the list stays open so you can pick several.");
-			}
-			ImGui::EndDisabled();
-
+			UI::Toggle("Auto buy", &S.AutoBuy);
+			ImGui::SetItemTooltip("Buys weapons before armor and utility. Waits for buying to become available each round.");
+			UI::Options("Auto buy", [&]
+			{
+				static const char* Primaries[] = { "None", "AWP", "SSG 08", "Auto sniper", "AK-47 / M4A4", "SG 553 / AUG" };
+				UI::Combo("Primary", &S.BuyPrimary, Primaries, IM_ARRAYSIZE(Primaries));
+				static const char* Secondaries[] = { "None", "Desert Eagle", "Dual Berettas", "P250", "Tec-9 / Five-SeveN" };
+				UI::Combo("Secondary", &S.BuySecondary, Secondaries, IM_ARRAYSIZE(Secondaries));
+				UI::MultiCombo("Utility", {
+					{ "Armor", &S.BuyArmor }, { "Defuser", &S.BuyDefuser }, { "Zeus", &S.BuyTaser },
+					{ "HE grenade", &S.BuyHE }, { "Molotov", &S.BuyMolotov }, { "Smoke", &S.BuySmoke }, { "Flash", &S.BuyFlash },
+				});
+			});
 		}
 
 		if (SelectedTab == 6)
 		{
 			auto& S = GetConfig()->NadePred;
-
 			UI::Toggle("Nade prediction", &S.Enabled, &S.Bind);
-
-			ImGui::BeginDisabled(!S.Enabled);
+			UI::Toggle("Keep path after throw", &S.KeepAfterThrow);
+			UI::Options("Keep path after throw", [&]
 			{
-				UI::Toggle("Keep path after throw", &S.KeepAfterThrow);
-				UI::Toggle("Only with pin pulled", &S.OnlyPinPulled);
-				ImGui::SetItemTooltip("Draw the path only once you pull the pin. Off: whenever you hold a nade.");
-				UI::Toggle("Enemy nades", &S.EnemyNades);
-				ImGui::SetItemTooltip("Draws where enemies' nades in the air will go and go off.");
-				ImGui::SameLine();
-				ImGui::ColorEdit4("##EnemyNadeColor", S.EnemyColor, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel);
-
-				ImGui::BeginDisabled(!S.KeepAfterThrow);
 				UI::SliderFloat("Erase delay", &S.TrailDelay, 0.f, 2.f, "%.2f s");
-				ImGui::EndDisabled();
+			});
+			UI::Toggle("Only with pin pulled", &S.OnlyPinPulled);
+			ImGui::SetItemTooltip("Draw the path only once you pull the pin. Off: whenever you hold a nade.");
+			UI::Toggle("Enemy nades", &S.EnemyNades);
+			ImGui::SetItemTooltip("Draws where enemies' nades in the air will go and go off.");
+			UI::Options("Enemy nades", [&]
+			{
+				ImGui::ColorEdit4("Color", S.EnemyColor, ColorFlags);
+			});
+			UI::Toggle("Show bounces", &S.ShowBounces);
 
-				UI::Toggle("Show bounces", &S.ShowBounces);
+			UI::Section("Path colors");
+			ImGui::ColorEdit4("Path", S.PathColor, ColorFlags);
+			ImGui::ColorEdit4("Bounce", S.BounceColor, ColorFlags);
+			ImGui::ColorEdit4("Detonation", S.DetonateColor, ColorFlags);
 
-				ImGui::Separator();
-
-				ImGui::ColorEdit4("Path", S.PathColor, ColorFlags);
-				ImGui::ColorEdit4("Bounce", S.BounceColor, ColorFlags);
-				ImGui::ColorEdit4("Detonation", S.DetonateColor, ColorFlags);
-
-				UI::Section("Throwing");
-				UI::Toggle("Straight throw", &S.StraightThrow, &S.StraightThrowBind);
-				ImGui::SetItemTooltip("Cancels the sideways drift from strafing, so the nade flies where you aim.");
-
-				UI::Section("Auto release");
-				auto& A = S.AutoRelease;
-				UI::Toggle("Enabled##AutoRelease", &A.Enabled, &A.Bind);
-				ImGui::SetItemTooltip("While you hold a nade, lets go as soon as one of the checked results is predicted.");
-
-				ImGui::BeginDisabled(!A.Enabled);
+			UI::Section("Throwing");
+			UI::Toggle("Straight throw", &S.StraightThrow, &S.StraightThrowBind);
+			ImGui::SetItemTooltip("Cancels the sideways drift from strafing, so the nade flies where you aim.");
+			auto& A = S.AutoRelease;
+			UI::Toggle("Auto release", &A.Enabled, &A.Bind);
+			ImGui::SetItemTooltip("While you hold a nade, lets go as soon as one of the checked results is predicted.");
+			UI::Options("Auto release", [&]
+			{
+				UI::Toggle("Only with pin pulled", &A.OnlyPinPulled);
+				ImGui::SetItemTooltip("On: only lets go of a nade you are holding back.\nOff: just have the nade out; it pulls the pin and throws by itself when the result is good.");
+				UI::Toggle("HE damage", &A.Damage);
+				UI::Options("HE damage", [&]
 				{
-					UI::Toggle("Only with pin pulled##AutoRelease", &A.OnlyPinPulled);
-					ImGui::SetItemTooltip("On: only lets go of a nade you are holding back.\nOff: just have the nade out; it pulls the pin and throws by itself when the result is good.");
-					UI::Toggle("HE damage", &A.Damage);
-					ImGui::BeginDisabled(!A.Damage);
 					UI::SliderInt("Min damage", &A.MinDamage, 1, 100);
 					UI::Toggle("Or lethal", &A.Lethal);
-					ImGui::EndDisabled();
-
-					UI::Toggle("Flash enemy", &A.Flash);
-					ImGui::BeginDisabled(!A.Flash);
+				});
+				UI::Toggle("Flash enemy", &A.Flash);
+				UI::Options("Flash enemy", [&]
+				{
 					UI::SliderFloat("Min blind time", &A.MinFlashTime, 0.5f, 5.f, "%.1f s");
-					ImGui::EndDisabled();
+				});
+				UI::Toggle("Smoke puts out molotov", &A.Extinguish);
 
-					UI::Toggle("Smoke puts out molotov", &A.Extinguish);
-
-					UI::Toggle("Molotov near enemy", &A.Distance);
-					ImGui::SetItemTooltip("Molotov / incendiary: lets go once it is predicted to burn this close to an enemy.");
-					ImGui::BeginDisabled(!A.Distance);
+				UI::Toggle("Molotov near enemy", &A.Distance);
+				ImGui::SetItemTooltip("Molotov / incendiary: lets go once it is predicted to burn this close to an enemy.");
+				UI::Options("Molotov near enemy", [&]
+				{
 					UI::SliderFloat("Max distance", &A.MaxDistance, 16.f, 500.f, "%.0f u");
-					ImGui::EndDisabled();
-				}
-				ImGui::EndDisabled();
-			}
-			ImGui::EndDisabled();
-
+				});
+			});
 		}
 
 		if (SelectedTab == 7)
@@ -857,6 +862,8 @@ void Menu::Draw()
 		{
 			ImGui::TextUnformatted("INSERT  toggle this menu");
 			ImGui::TextUnformatted("END     unload");
+			ImGui::Spacing();
+			ImGui::TextUnformatted("Click the gear beside a feature to open its settings.");
 			ImGui::Spacing();
 			ImGui::TextUnformatted("Right-click a feature's switch to give it a key:");
 			ImGui::TextDisabled("Always on / Hold / Toggle / Hold off. The switch must be on too.\nThe key shows after the switch, blue while it is active.");

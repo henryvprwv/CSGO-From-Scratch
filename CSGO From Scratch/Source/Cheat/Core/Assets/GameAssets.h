@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 struct IDirect3DDevice9;
@@ -21,6 +22,9 @@ namespace GameAssets
 	bool Failed();                                   // the VPK could not be read
 	bool Has(const std::string& Path);               // file exists inside the game's archives
 	std::vector<std::string> List(const std::string& Prefix, const std::string& Suffix);
+	inline constexpr std::string_view SkyboxFaces[] = { "rt", "bk", "lf", "ft", "up", "dn" };
+	bool IsSkyboxName(std::string_view Name);
+	std::vector<std::string> Skyboxes();
 
 	// ImTextureID of the image, 0 while it loads or when it is missing
 	std::uint64_t Texture(const std::string& Path);

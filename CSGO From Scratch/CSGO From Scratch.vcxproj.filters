@@ -96,6 +96,18 @@
     <ClCompile Include="Source\Cheat\Features\Visuals\WorldVisuals.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Cheat\Features\Visuals\Weather.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Cheat\Features\Visuals\WeatherController.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Cheat\Features\Visuals\WeatherEffects.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Cheat\Features\Visuals\WeatherParticleBridge.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Cheat\Features\Visuals\FovChanger.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -341,6 +353,9 @@
     <ClInclude Include="Source\Cheat\Features\Aim\Backtrack.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Cheat\Features\Aim\RecordSelection.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Cheat\Features\Aim\Autowall.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -366,6 +381,18 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Source\Cheat\Features\Visuals\WorldVisuals.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Cheat\Features\Visuals\Weather.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Cheat\Features\Visuals\WeatherController.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Cheat\Features\Visuals\WeatherEffects.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Cheat\Features\Visuals\WeatherParticleBridge.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Source\Cheat\Features\Visuals\FovChanger.h">

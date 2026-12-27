@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <random>
 
 #include <Core/Interfaces/Interfaces.h>
 #include <Core/Config/Config.h>
@@ -29,6 +30,25 @@ namespace
 		while (Yaw > 180.f) Yaw -= 360.f;
 		while (Yaw < -180.f) Yaw += 360.f;
 		return Yaw;
+	}
+
+	float JitterOffset(int CommandNumber, int Pattern, int Interval, float Range)
+	{
+		const int Step = std::max(CommandNumber, 0) / std::clamp(Interval, 1, MaxJitterInterval);
+		const float HalfRange = std::isfinite(Range) ? std::clamp(Range, 0.f, 180.f) * 0.5f : 0.f;
+		switch (Pattern)
+		{
+		case 1: // sweep across the range
+			return static_cast<float>(Step % 3 - 1) * HalfRange;
+		case 2:
+		{
+			// Use one sample per interval so revisiting the same command keeps the same angle.
+			std::mt19937 Random(static_cast<std::mt19937::result_type>(Step));
+			return std::uniform_real_distribution<float>(-HalfRange, HalfRange)(Random);
+		}
+		default:
+			return (Step & 1) ? HalfRange : -HalfRange;
+		}
 	}
 
 	// keeps the movement the player asked for after the command's yaw changed
@@ -204,7 +224,7 @@ float AntiAim::Yaw(CUserCmd* Cmd, float Base)
 		Yaw += SpinYaw;
 		break;
 	case 3: // jitter around backward
-		Yaw += 180.f + ((Cmd->CommandNumber & 1) ? S.JitterRange : -S.JitterRange) * 0.5f;
+		Yaw += 180.f + JitterOffset(Cmd->CommandNumber, S.JitterPattern, S.JitterInterval, S.JitterRange);
 		break;
 	case 4: // sideways
 		Yaw += 90.f;

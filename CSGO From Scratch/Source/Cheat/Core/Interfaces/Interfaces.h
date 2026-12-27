@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include <Volvo/Interfaces/IClientEntityList.h>
 #include <Volvo/Interfaces/IBaseClientDLL.h>
 #include <Volvo/Interfaces/ClientModeShared.h>
@@ -22,6 +24,7 @@ class Interfaces
 {
 public:
 	bool Setup();
+	std::optional<float> ReadCvarFloat(const char* Name) const;
 
 	IClientEntityList* EntityList = nullptr;
 	IBaseClientDLL* Client = nullptr;

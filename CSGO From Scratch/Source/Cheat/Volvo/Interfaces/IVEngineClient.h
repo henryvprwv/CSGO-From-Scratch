@@ -64,6 +64,12 @@ public:
 		return GetMemory()->Call<bool>(this, 26);
 	}
 
+	const char* GetLevelName() noexcept
+	{
+		// 53 in cdll_int.h, minus the PS3-only method before it.
+		return GetMemory()->Call<const char*>(this, 52);
+	}
+
 	// 79 in cdll_int.h, minus the PS3-only method before it
 	class INetChannelInfo* GetNetChannelInfo() noexcept
 	{

@@ -5,6 +5,8 @@
 class CUserCmd;
 class CEntity;
 
+inline constexpr int MaxJitterInterval = 32;
+
 // Changes the angles the server gets (pitch / yaw) so your head is somewhere else than where you
 // look. Runs last in CreateMove: on any command where the angles matter (shooting, knifing, using,
 // throwing a nade, ladders) it leaves them alone.

@@ -43,11 +43,20 @@ public:
 	// for the ragebot: newest first, by entity index (1..64)
 	const std::deque<Record>& GetRecords(int Index) const { return Records[Index]; }
 
-	// can the server still rewind to this record?
-	bool IsValid(float SimulationTime) const;
+	// Shared timing for every record inspected in one pass.
+	struct RecordTiming
+	{
+		float Interval;
+		float Curtime;
+		float Lerp;
+		float MaxUnlag;
+		float Correct;
+		float HistoryLimit;
 
-	// the tick_count that makes the server rewind to this record
-	int TickCountFor(const Record& R) const;
+		bool IsValid(float SimulationTime) const;
+		int TickCountFor(const Record& R) const;
+	};
+	RecordTiming GetRecordTiming(bool UseHistory) const;
 
 	// someone else (trigger bot, ragebot) already chose tick_count for this command
 	void MarkTickChosen() { TickChosen = true; }

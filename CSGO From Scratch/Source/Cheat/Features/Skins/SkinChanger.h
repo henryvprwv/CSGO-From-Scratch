@@ -21,8 +21,9 @@ class IGameEvent;
 //     client use the fallback paint kit / seed / wear / StatTrak fields)
 //   - changes are applied by asking the server for a full update (ClientState delta tick = -1), so the
 //     weapons are rebuilt from scratch with the new fields
-//   - the knife model is swapped on the weapon, its world model and the viewmodel; the viewmodel's
-//     m_nSequence proxy is replaced to map the default knife animations onto the new knife's
+//   - knife models and animations can be swapped independently of the economy definition. An economy
+//     override requires live weapon data and is restored before the game receives another network update.
+//     The viewmodel's m_nSequence proxy maps the default knife animations onto the new knife's
 //   - stickers: IEconItemInterface::GetStickerAttributeBySlotIndexFloat / Int (vtable 4 / 5, see
 //     game/shared/econ/econ_item_interface.h) are hooked. CEconItemView::GenerateStickerMaterials asks
 //     them for each slot's sticker id, wear, scale and rotation; for our weapons they answer from the
@@ -75,6 +76,7 @@ private:
 	void InstallStickerHooks(void* EconItem);
 	void ForceFullUpdate();
 	void ApplyWeapons();
+	void RestoreKnifeDefinitions(short KeepDefinition = 0);
 	void ApplyViewModel();
 	void ApplyGloves();
 	void ApplyAgent();
@@ -104,9 +106,12 @@ private:
 	int DumpFailed = 0;
 	std::uint64_t HudRefreshAt[2] = {};   // GetTickCount64 times, 0 = nothing scheduled
 	std::uint32_t WeaponSignature = 0;
+	struct KnifeDefinitionOverride { short Original; short Replacement; };
+	std::unordered_map<unsigned long, KnifeDefinitionOverride> KnifeDefinitions;
 
-	int GloveEntity = 0;             // entity index of the glove wearable we made, 0 = none
-	int GloveSerial = 0;
+	static constexpr unsigned long InvalidGloveHandle = 0xfffffffful;
+	unsigned long CreatedGloveHandle = InvalidGloveHandle;
+	unsigned long AppliedGloveHandle = InvalidGloveHandle;
 	short GloveAppliedDef = 0;
 	int GloveAppliedKit = -1;
 

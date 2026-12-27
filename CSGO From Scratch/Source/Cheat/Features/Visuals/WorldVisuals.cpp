@@ -1,5 +1,6 @@
 #include "WorldVisuals.h"
 
+#include <Core/Assets/GameAssets.h>
 #include <Core/Interfaces/Interfaces.h>
 #include <Core/Config/Config.h>
 #include <Core/Config/Keybinds.h>
@@ -7,6 +8,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <iostream>
 
 WorldVisuals* GetWorldVisuals()
 {
@@ -68,14 +70,57 @@ namespace
 		}
 		return H | 1u;   // never 0, that means "nothing applied"
 	}
+
+	IMaterialVar* DefinedVar(IMaterial& Material, const char* Name)
+	{
+		auto* Var = Material.FindVar(Name);
+		return Var && Var->IsDefined() ? Var : nullptr;
+	}
+
+	bool HasTexture(IMaterialVar* Var)
+	{
+		auto* Texture = Var ? Var->GetTextureValue() : nullptr;
+		return Texture && !Texture->IsError();
+	}
+
+	bool HasSkyboxTexture(IMaterial& Material, bool UseCompressedHDR)
+	{
+		// Follow the sampler selection in Sky_HDR_DX9. Unlit sky materials use $basetexture.
+		if (UseCompressedHDR)
+			if (auto* Compressed = DefinedVar(Material, "$hdrcompressedtexture"))
+				return HasTexture(Compressed);
+
+		if (auto* First = DefinedVar(Material, "$hdrcompressedtexture0"))
+			return HasTexture(First) && HasTexture(DefinedVar(Material, "$hdrcompressedtexture1")) &&
+				HasTexture(DefinedVar(Material, "$hdrcompressedtexture2"));
+
+		if (auto* HDR = DefinedVar(Material, "$hdrbasetexture")) return HasTexture(HDR);
+		return HasTexture(DefinedVar(Material, "$basetexture"));
+	}
+
+	bool HasSkyboxMaterials(const std::string& Name)
+	{
+		if (!GameAssets::IsSkyboxName(Name)) return false;
+
+		auto* I = GetInterfaces();
+		const bool UseCompressedHDR = I->ReadCvarFloat("mat_use_compressed_hdr_textures").value_or(1.f) != 0.f;
+		for (const auto Face : GameAssets::SkyboxFaces)
+		{
+			std::string Path = "skybox/" + Name;
+			Path += Face;
+			auto* Material = I->MaterialSystem->FindMaterial(Path.c_str(), "SkyBox textures", false);
+			if (!Material || Material->IsErrorMaterial() || !HasSkyboxTexture(*Material, UseCompressedHDR)) return false;
+		}
+		return true;
+	}
 }
 
 void WorldVisuals::Restore()
 {
 	for (const Touched& T : Modified)
 	{
-		T.Material->ColorModulate(1.f, 1.f, 1.f);
-		T.Material->AlphaModulate(1.f);
+		T.Material->ColorModulate(T.OriginalColor[0], T.OriginalColor[1], T.OriginalColor[2]);
+		if (T.ChangedAlpha) T.Material->AlphaModulate(T.OriginalAlpha);
 		if (T.SetTranslucent) T.Material->SetMaterialVarFlag(MATERIAL_VAR_TRANSLUCENT, false);
 	}
 
@@ -83,10 +128,9 @@ void WorldVisuals::Restore()
 	LastSignature = 0;
 }
 
-void WorldVisuals::Apply(bool Active)
+void WorldVisuals::Apply(bool PreserveSkyColor)
 {
 	Restore();
-	if (!Active) return;
 
 	auto* System = GetInterfaces()->MaterialSystem;
 	const Params P = Build(GetConfig()->World);
@@ -97,17 +141,20 @@ void WorldVisuals::Apply(bool Active)
 		if (!Material || Material->IsErrorMaterial()) continue;
 
 		const Group G = Classify(Material->GetTextureGroupName());
-		if (G == Group::None) continue;
+		if (G == Group::None || (G == Group::Sky && PreserveSkyColor)) continue;
 
 		const float* Color = G == Group::World ? P.World : G == Group::Prop ? P.Prop : P.Sky;
 		const float Alpha = G == Group::World ? P.WallAlpha : G == Group::Prop ? P.PropAlpha : 1.f;
 
 		Touched T;
 		T.Material = Material;
+		if (G == Group::Sky) Material->GetColorModulation(T.OriginalColor);
 
 		Material->ColorModulate(Color[0], Color[1], Color[2]);
 		if (Alpha < 1.f)
 		{
+			T.OriginalAlpha = Material->GetAlphaModulation();
+			T.ChangedAlpha = true;
 			if (!Material->GetMaterialVarFlag(MATERIAL_VAR_TRANSLUCENT))
 			{
 				Material->SetMaterialVarFlag(MATERIAL_VAR_TRANSLUCENT, true);
@@ -122,9 +169,75 @@ void WorldVisuals::Apply(bool Active)
 
 void WorldVisuals::Shutdown()
 {
+	RestoreSkybox();
 	if (GetInterfaces()->Engine->IsInGame()) Restore();
 	Modified.clear();
 	LastSignature = 0;
+}
+
+void WorldVisuals::SetSkyboxSelection(const std::string& Name)
+{
+	std::lock_guard Lock(SkyboxSelectionLock);
+	if (RequestedSkybox == Name) return;
+	RequestedSkybox = Name;
+	SkyboxUnavailable = false;
+}
+
+void WorldVisuals::RestoreSkybox()
+{
+	if (AppliedSkybox.empty()) return;
+
+	auto* Sky = GetInterfaces()->ConVar->FindVar("sv_skyname");
+	if (Sky && AppliedSkybox == Sky->GetString())
+		Sky->SetValue(OriginalSkybox.c_str());
+	AppliedSkybox.clear();
+	OriginalSkybox.clear();
+}
+
+bool WorldVisuals::UpdateSkybox()
+{
+	std::string Selection;
+	{
+		std::lock_guard Lock(SkyboxSelectionLock);
+		Selection = RequestedSkybox;
+	}
+	if (Selection != CheckedSkybox)
+	{
+		CheckedSkybox = Selection;
+		SkyboxAvailable = HasSkyboxMaterials(Selection);
+		SkyboxUnavailable = !Selection.empty() && !SkyboxAvailable;
+		if (!Selection.empty() && !SkyboxAvailable)
+			std::cout << "[World visuals] Skybox unavailable: " << Selection << '\n';
+	}
+	if (!SkyboxAvailable)
+	{
+		RestoreSkybox();
+		return false;
+	}
+
+	// R_DrawSkyBox reloads its materials when this value changes.
+	auto* Sky = GetInterfaces()->ConVar->FindVar("sv_skyname");
+	if (!Sky)
+	{
+		SkyboxUnavailable = true;
+		return false;
+	}
+	const std::string_view Current = Sky->GetString();
+	if (Current != Selection)
+	{
+		if (Current != AppliedSkybox) OriginalSkybox = Current;
+		Sky->SetValue(Selection.c_str());
+		if (Selection != Sky->GetString())
+		{
+			SkyboxAvailable = false;
+			SkyboxUnavailable = true;
+			RestoreSkybox();
+			return false;
+		}
+		AppliedSkybox = Selection;
+	}
+	SkyboxUnavailable = false;
+	return true;
 }
 
 void WorldVisuals::OnRenderStart()
@@ -135,18 +248,36 @@ void WorldVisuals::OnRenderStart()
 	const bool InGame = I->Engine->IsInGame();
 	if (!InGame)
 	{
+		RestoreSkybox();
+		LevelName.clear();
+		CheckedSkybox.clear();
+		SkyboxAvailable = false;
+		SkyboxUnavailable = false;
 		// the map is gone and its materials with it: forget them, don't touch them
 		Modified.clear();
 		LastSignature = 0;
 		LastCount = -1;
-		WasInGame = false;
 		return;
 	}
+
+	const char* Name = I->Engine->GetLevelName();
+	if (Name && LevelName != Name)
+	{
+		LevelName = Name;
+		OriginalSkybox.clear();
+		AppliedSkybox.clear();
+		CheckedSkybox.clear();
+		SkyboxAvailable = false;
+		Modified.clear();
+		LastSignature = 0;
+		LastCount = -1;
+	}
+	const bool ReplacementActive = UpdateSkybox();
+	const bool PreserveSkyColor = ReplacementActive && !(W.Sky && W.TintReplacementSkybox);
 
 	if (!Keybinds::IsOn(W))
 	{
 		if (!Modified.empty()) Restore();
-		WasInGame = true;
 		return;
 	}
 
@@ -154,12 +285,11 @@ void WorldVisuals::OnRenderStart()
 	const int Count = I->MaterialSystem->GetNumMaterials();
 	const unsigned int Signature = Hash(Build(W));
 
-	if (Signature != LastSignature || Count != LastCount || !WasInGame)
+	if (Signature != LastSignature || Count != LastCount || PreserveSkyColor != LastPreservedSkyColor)
 	{
-		Apply(true);
+		Apply(PreserveSkyColor);
 		LastSignature = Signature;
 		LastCount = Count;
+		LastPreservedSkyColor = PreserveSkyColor;
 	}
-
-	WasInGame = true;
 }

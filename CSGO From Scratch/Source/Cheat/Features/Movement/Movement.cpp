@@ -6,6 +6,7 @@
 #include <Core/Interfaces/Interfaces.h>
 #include <Core/Config/Config.h>
 #include <Core/Config/Keybinds.h>
+#include <Core/Prediction/EnginePrediction.h>
 #include <Features/Movement/QuickPeek.h>
 #include <iostream>
 #include <numbers>
@@ -248,17 +249,139 @@ void Movement::QuickStop(CUserCmd* Cmd, bool ShouldStopNow)
 	Cmd->SideMove = std::sin(Relative) * 450.f;   // side move + is to the right (yaw - 90)
 }
 
-// Keeps you moving, but no faster than the speed where moving starts to cost accuracy:
-// max speed * 0.34 (CS_PLAYER_SPEED_DUCK_MODIFIER; C_WeaponCSBase::GetInaccuracy remaps speed from there
-// to 95% of max speed onto the movement inaccuracy). m_flMaxspeed is the current weapon's speed, scoped
-// or not. Under that speed movement adds no inaccuracy at all, so there is no reason to go slower.
+namespace
+{
+	float WeaponMoveSpeed(CEntity& Local, CEntity& Weapon)
+	{
+		float MaxSpeed = Local.GetMaxSpeed();
+		if (!(MaxSpeed > 1.f && MaxSpeed <= 320.f)) MaxSpeed = 250.f;
+		constexpr short WeaponAwp = 9;
+		if (Weapon.GetItemDefinitionIndex() == WeaponAwp)
+			MaxSpeed = (std::min)(MaxSpeed, Local.IsScoped() ? 100.f : 200.f);
+		return MaxSpeed;
+	}
+
+	Vector AccuracyStopInput(const Vector& Velocity, const Vector& Wish, float Limit, float Friction, float StopSpeed, float MaxPush)
+	{
+		const float Speed = std::hypot(Velocity.X, Velocity.Y);
+		const float Input = std::hypot(Wish.X, Wish.Y);
+		if (!std::isfinite(Speed) || !std::isfinite(Input)) return {};
+
+		constexpr float AccurateSpeedFraction = 0.323f;
+		const float Target = Limit * AccurateSpeedFraction;
+		const float AfterFriction = Speed > 0.1f
+			? (std::max)(0.f, Speed - (std::max)(Speed, StopSpeed) * Friction) : Speed;
+
+		if (AfterFriction > Target)
+		{
+			// Ground acceleration applies a minimum push even with a small reverse input.
+			// Let friction take the last step when a reverse input would overshoot zero.
+			if (MaxPush <= 0.f || AfterFriction <= MaxPush) return {};
+			return Velocity * (-450.f / Speed);
+		}
+
+		if (Input <= 0.f || MaxPush <= 0.f) return Wish;
+
+		// Cap the component along the requested direction while allowing movement below the target.
+		const float AlongWish = Speed > 0.f
+			? (Velocity.X * Wish.X + Velocity.Y * Wish.Y) * (AfterFriction / Speed) / Input : 0.f;
+		const float SafeWish = std::sqrt((std::max)(0.f, Target * Target - AfterFriction * AfterFriction + AlongWish * AlongWish));
+		const float Push = std::clamp((std::min)(Input, Limit) - AlongWish, 0.f, MaxPush);
+		if (AlongWish + Push <= SafeWish) return Wish;
+		return Wish * (SafeWish / Input);
+	}
+}
+
+void Movement::AccuracyStop(CUserCmd* Cmd, const Vector& Velocity, CEntity& Weapon)
+{
+	auto* Local = CEntity::GetLocalPlayer();
+	if (!Local || Local->GetMoveType() != MOVETYPE_WALK || GetQuickPeek()->BlocksAutoStop()) return;
+	if ((Cmd->Buttons & IN_JUMP) || (Local->GetFlags() & (FL_INWATER | FL_WATERJUMP))) return;
+
+	const auto* Interfaces = GetInterfaces();
+	const float Tick = Interfaces->GlobalVars->IntervalPerTick;
+	if (!std::isfinite(Tick) || Tick <= 0.f) return;
+
+	float Limit = GetEnginePrediction()->GetMoveSpeedLimit();
+	if (!(Limit > 0.f && Limit <= 320.f)) Limit = WeaponMoveSpeed(*Local, Weapon);
+
+	const auto Cvar = [&](const char* Name, float Default)
+	{
+		const auto Value = Interfaces->ReadCvarFloat(Name);
+		return Value && std::isfinite(*Value) && *Value >= 0.f ? *Value : Default;
+	};
+	const float Friction = Cvar("sv_friction", 5.2f) * Tick;
+	const float StopSpeed = Cvar("sv_stopspeed", 80.f);
+	const bool Ducking = (Cmd->Buttons & IN_DUCK) || (Local->GetFlags() & FL_DUCKING);
+	const bool Walking = (Cmd->Buttons & IN_SPEED) && !Ducking;
+	float AccelScale = 250.f;
+	if (Ducking) AccelScale *= 0.34f;
+	else if (Walking) AccelScale *= 0.52f;
+	else if (Cvar("sv_accelerate_use_weapon_speed", 1.f) != 0.f) AccelScale = (std::min)(Limit, AccelScale);
+	const float MaxPush = Cvar("sv_accelerate", 5.5f) * Tick * AccelScale;
+
+	const float Yaw = Cmd->ViewAngles.Y * (std::numbers::pi_v<float> / 180.f);
+	const float Cos = std::cos(Yaw);
+	const float Sin = std::sin(Yaw);
+	const Vector LocalVelocity{ Velocity.X * Cos + Velocity.Y * Sin, Velocity.X * Sin - Velocity.Y * Cos, 0.f };
+	const Vector Wish{ Cmd->ForwardMove, Cmd->SideMove, 0.f };
+	const Vector Input = AccuracyStopInput(LocalVelocity, Wish, Limit, Friction, StopSpeed, MaxPush);
+	if (Input.X == Wish.X && Input.Y == Wish.Y) return;
+
+	Cmd->Buttons &= ~(IN_MOVELEFT | IN_MOVERIGHT | IN_FORWARD | IN_BACK);
+	Cmd->ForwardMove = Input.X;
+	Cmd->SideMove = Input.Y;
+}
+
+std::optional<Movement::AirBrake> Movement::PlanAirStop(CEntity& Local, CEntity& Weapon, const Vector& Velocity) const
+{
+	if (Local.GetMoveType() != MOVETYPE_WALK || GetQuickPeek()->BlocksAutoStop()) return std::nullopt;
+	if (Local.GetFlags() & (FL_INWATER | FL_WATERJUMP)) return std::nullopt;
+	const float Speed = std::hypot(Velocity.X, Velocity.Y);
+	if (!std::isfinite(Speed)) return std::nullopt;
+	const auto Interfaces = GetInterfaces();
+	const float Tick = Interfaces->GlobalVars->IntervalPerTick;
+	if (Speed <= 1.f) return AirBrake{ 0.f, Tick };
+
+	const auto AirAccelerate = Interfaces->ReadCvarFloat("sv_airaccelerate");
+	if (!AirAccelerate || !std::isfinite(*AirAccelerate) || *AirAccelerate <= 0.f) return std::nullopt;
+
+	const float Gain = *AirAccelerate * Tick;
+	if (!std::isfinite(Gain) || Gain <= 0.f) return std::nullopt;
+	const float MaxInput = WeaponMoveSpeed(Local, Weapon);
+	const float Ticks = std::ceil(Speed / (Gain * MaxInput));
+	const float StopTime = Ticks * Tick;
+	constexpr float MaxLookahead = 0.25f;
+	if (!std::isfinite(StopTime) || StopTime > MaxLookahead) return std::nullopt;
+
+	return AirBrake{ (std::min)(MaxInput, Speed / Gain), StopTime };
+}
+
+void Movement::AirStop(CUserCmd* Cmd, const Vector& Velocity, const AirBrake& Brake)
+{
+	constexpr int MoveButtons = IN_MOVELEFT | IN_MOVERIGHT | IN_FORWARD | IN_BACK;
+	Cmd->Buttons &= ~MoveButtons;
+	if (Brake.Input == 0.f)
+	{
+		Cmd->ForwardMove = 0.f;
+		Cmd->SideMove = 0.f;
+		return;
+	}
+
+	const float Yaw = Cmd->ViewAngles.Y * (std::numbers::pi_v<float> / 180.f);
+	const float Scale = Brake.Input / std::hypot(Velocity.X, Velocity.Y);
+	Cmd->ForwardMove = -(Velocity.X * std::cos(Yaw) + Velocity.Y * std::sin(Yaw)) * Scale;
+	Cmd->SideMove = (Velocity.Y * std::cos(Yaw) - Velocity.X * std::sin(Yaw)) * Scale;
+}
+
+// Cap movement below the accuracy threshold to leave room for acceleration before the shot.
 //
 // Faster than that: brake, but only as hard as needed. A push against the velocity always removes the
 // full acceleration (Accelerate scales by max(250, wishspeed), not by the input), so when a full brake
 // would undershoot the target, push at an angle instead: |v + push| comes out at exactly the target and
 // the velocity turns a little towards where the keys point. At or under it: the keys still steer, but
 // the wish speed (the length of forward / side move) is capped, so the player never accelerates past it.
-void Movement::SlowWalk(CUserCmd* Cmd, float SpeedScale)
+void Movement::SlowWalk(CUserCmd* Cmd, const Vector& Velocity, CEntity& Weapon)
 {
 	if (Cmd->Buttons & IN_JUMP) return;
 	if (GetQuickPeek()->BlocksAutoStop()) return;
@@ -266,13 +389,11 @@ void Movement::SlowWalk(CUserCmd* Cmd, float SpeedScale)
 	auto pLocal = CEntity::GetLocalPlayer();
 	const auto Movetype = pLocal->GetMoveType();
 	if (Movetype == MOVETYPE_LADDER || Movetype == MOVETYPE_NOCLIP) return;
-	if (!(pLocal->GetFlags() & FL_ONGROUND)) return;
 
-	float MaxSpeed = pLocal->GetMaxSpeed();
-	if (!(MaxSpeed > 1.f && MaxSpeed <= 320.f)) MaxSpeed = 250.f;
-	const float Target = MaxSpeed * 0.34f * 0.92f * std::clamp(SpeedScale, 0.25f, 1.f);   // a little under, so a tick of acceleration stays accurate
+	const float MaxSpeed = WeaponMoveSpeed(*pLocal, Weapon);
+	const int SpeedPercent = std::clamp(GetConfig()->Aim.Rage.SlowWalkSpeed, 10, 25);
+	const float Target = MaxSpeed * (SpeedPercent / 100.f);
 
-	const Vector Velocity = pLocal->GetVelocity();
 	const float Speed = std::hypot(Velocity.X, Velocity.Y);
 
 	const float Tick = GetInterfaces()->GlobalVars->IntervalPerTick;

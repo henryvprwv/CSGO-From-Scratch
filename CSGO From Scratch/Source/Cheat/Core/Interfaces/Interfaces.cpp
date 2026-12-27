@@ -1,6 +1,7 @@
 #include "Interfaces.h"
 
 #include <Volvo/Interfaces/IInput.h>
+#include <Utility/Memory/Memory.h>
 
 #include <Windows.h>
 #include <iostream>
@@ -9,6 +10,15 @@ Interfaces* GetInterfaces()
 {
 	static Interfaces GInterfaces{};
 	return &GInterfaces;
+}
+
+std::optional<float> Interfaces::ReadCvarFloat(const char* Name) const
+{
+	if (!ConVar) return std::nullopt;
+	// Legacy ICvar::FindVar and ConVar::GetFloat, also used by grenade prediction.
+	const auto Var = GetMemory()->Call<void*>(ConVar, 15, Name);
+	if (!Var) return std::nullopt;
+	return GetMemory()->Call<float>(Var, 12);
 }
 
 //https://github.com/ValveSoftware/source-sdk-2013/blob/e1f1fd42271805072f052051c26c21caa2c87b04/src/public/tier1/interface.h#L62-L68

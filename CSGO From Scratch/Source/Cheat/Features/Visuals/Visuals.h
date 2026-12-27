@@ -20,7 +20,7 @@ public:
 
 private:
 	void ESP();
-	void ScanBomb();
+	void ScanWorldItems(CEntity& Local);
 	void BombESP();
 
 	// PaintTraverse fills Building, then hands it to Draw as Ready
@@ -46,7 +46,7 @@ private:
 	Frame Building, Ready;
 	std::mutex ReadyLock;
 
-	// found once a frame by ScanBomb
+	// found once a frame by ScanWorldItems
 	CEntity* Planted = nullptr;
 	CEntity* Dropped = nullptr;
 	int CarrierIndex = 0;

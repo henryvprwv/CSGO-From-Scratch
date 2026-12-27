@@ -4,11 +4,14 @@
 #include <Volvo/Classes/CEntity.h>
 #include <Volvo/Interfaces/IInput.h>
 #include <Features/AntiAim/AntiAim.h>
+#include <Features/Misc/Misc.h>
 #include <Features/Movement/FakeDuck.h>
 #include <Features/Thirdperson/Thirdperson.h>
+#include <Features/Visuals/Chams.h>
 #include <Features/Visuals/Removals.h>
 #include <Features/Visuals/FovChanger.h>
 #include <Features/Visuals/WorldVisuals.h>
+#include <Features/Visuals/Weather.h>
 #include <Features/Skins/SkinChanger.h>
 
 // What happens inside FRAME_RENDER_START (CHLClient::FrameStageNotify -> OnRenderStart), in order:
@@ -42,6 +45,13 @@ void __fastcall FrameStageNotifyHook(void* This, void* Edx, int Stage)
 	float DuckAmount = 0.f;
 	bool DuckTouched = false;
 
+	if (Stage == FRAME_RENDER_START)
+	{
+		GetChams()->OnRenderStart();
+		GetMisc()->EmitBulletTracers();
+		GetWorldVisuals()->OnRenderStart();
+	}
+
 	if (Stage == FRAME_RENDER_START && I->Engine->IsInGame())
 	{
 		const bool OurThirdperson = GetThirdperson()->IsActive();
@@ -72,17 +82,21 @@ void __fastcall FrameStageNotifyHook(void* This, void* Edx, int Stage)
 
 		GetRemovals()->OnRenderStartBefore();
 		GetFovChanger()->OnRenderStartBefore();
-		GetWorldVisuals()->OnRenderStart();
 	}
 	else if (Stage == FRAME_RENDER_END)
 		GetRemovals()->OnRenderEndBefore();
 
 	FrameStageNotifyOriginal(This, Stage);
 
+	if (Stage == FRAME_NET_UPDATE_END)
+		GetMisc()->UpdateAutoBuy();
+
 	if (Stage == FRAME_RENDER_START)
 	{
 		GetRemovals()->OnRenderStartAfter();
 		GetFovChanger()->OnRenderStartAfter();
+		// OverrideView has now supplied the actual first/third-person camera.
+		GetWeather()->OnFrameStage(Stage);
 	}
 
 	if (Touched)

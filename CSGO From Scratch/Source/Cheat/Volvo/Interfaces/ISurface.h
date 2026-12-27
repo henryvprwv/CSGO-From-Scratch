@@ -26,4 +26,10 @@ public:
 	{
 		return GetMemory()->Call<void>(this, 19, x0, y0, x1, y1);
 	}
+
+	void PlayUiSound(const char* FileName)
+	{
+		// VGUI_Surface031, public/vgui/ISurface.h.
+		GetMemory()->Call<void>(this, 82, FileName);
+	}
 };

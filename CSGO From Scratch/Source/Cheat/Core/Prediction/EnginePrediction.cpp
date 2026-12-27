@@ -12,6 +12,16 @@ EnginePrediction* GetEnginePrediction()
 	return &GEnginePrediction;
 }
 
+float EnginePrediction::GetMoveSpeedLimit() const
+{
+	if (!Active) return 0.f;
+	// Legacy CMoveData::m_flMaxSpeed after ProcessMovement applies the movement limit.
+	constexpr std::size_t MaxSpeedOffset = 0x38;
+	float Limit;
+	std::memcpy(&Limit, MoveData + MaxSpeedOffset, sizeof(Limit));
+	return Limit;
+}
+
 void EnginePrediction::FindPointers()
 {
 	PointersSearched = true;

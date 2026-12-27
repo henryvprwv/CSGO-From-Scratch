@@ -11,6 +11,8 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <initializer_list>
+#include <string>
 
 // "Liquid glass" look: translucent dark panels with a bright rim that is strongest at the top left
 // and bottom right (light catching the edge), a faint inner rim, soft sheen and shadow, and one blue
@@ -280,6 +282,75 @@ namespace UI
 		const std::string Name(Label, End ? End : Label + std::strlen(Label));
 		Keybinds::AttachFeature(Bind, Name.c_str());
 		return Pressed;
+	}
+
+	inline constexpr float GearSize = 26.f;
+
+	template <typename DrawOptions>
+	void Options(const char* Label, const DrawOptions& Draw)
+	{
+		ImGui::SameLine();
+		const float Space = ImGui::GetContentRegionAvail().x - GearSize;
+		if (Space > 0.f) ImGui::SetCursorPosX(ImGui::GetCursorPosX() + Space);
+
+		ImGui::PushID(Label);
+		if (ImGui::InvisibleButton("##Gear", ImVec2(GearSize, GearSize), ImGuiButtonFlags_EnableNav))
+			ImGui::OpenPopup("##Options");
+		const bool Open = ImGui::IsPopupOpen("##Options");
+		const bool Hovered = ImGui::IsItemHovered();
+		const ImVec2 Min = ImGui::GetItemRectMin();
+		const ImVec2 Max = ImGui::GetItemRectMax();
+		const ImVec2 Center((Min.x + Max.x) * 0.5f, (Min.y + Max.y) * 0.5f);
+		ImDrawList* List = ImGui::GetWindowDrawList();
+		List->AddRectFilled(Min, Max, ImGui::GetColorU32(Open ? ImGuiCol_ButtonActive :
+			Hovered ? ImGuiCol_ButtonHovered : ImGuiCol_Button), 7.f);
+		const ImU32 Ink = ImGui::GetColorU32(ImGuiCol_Text);
+		List->AddCircle(Center, 5.f, Ink, 20, 1.5f);
+		List->AddCircleFilled(Center, 1.5f, Ink, 12);
+		for (int Tooth = 0; Tooth < 8; ++Tooth)
+		{
+			const float Angle = Tooth * (Pi / 4.f);
+			const float X = std::cos(Angle), Y = std::sin(Angle);
+			List->AddLine(ImVec2(Center.x + X * 5.f, Center.y + Y * 5.f),
+				ImVec2(Center.x + X * 7.5f, Center.y + Y * 7.5f), Ink, 2.f);
+		}
+		ImGui::SetItemTooltip("%s settings", Label);
+
+		if (Open)
+		{
+			const ImVec2 Screen = ImGui::GetIO().DisplaySize;
+			const float Width = std::clamp(Screen.x - 24.f, 220.f, 440.f);
+			const float Height = std::clamp(Screen.y - 24.f, 140.f, 520.f);
+			ImGui::SetNextWindowSizeConstraints(ImVec2(Width, 0.f), ImVec2(Width, Height));
+			if (ImGui::BeginPopup("##Options"))
+			{
+				ImGui::SeparatorText(Label);
+				ImGui::PushItemWidth(Width * 0.54f);
+				Draw();
+				ImGui::PopItemWidth();
+				ImGui::EndPopup();
+			}
+		}
+		ImGui::PopID();
+	}
+
+	struct ComboChoice { const char* Label; bool* Value; };
+
+	inline void MultiCombo(const char* Label, std::initializer_list<ComboChoice> Choices)
+	{
+		std::string Preview;
+		for (const auto& Choice : Choices)
+		{
+			if (!*Choice.Value) continue;
+			if (!Preview.empty()) Preview += ", ";
+			Preview += Choice.Label;
+		}
+		if (ImGui::BeginCombo(Label, Preview.empty() ? "None" : Preview.c_str()))
+		{
+			for (const auto& Choice : Choices)
+				Toggle(Choice.Label, Choice.Value);
+			ImGui::EndCombo();
+		}
 	}
 
 	// ImGui's combo and sliders, plus a key bind on right-click (see Keybinds.h)

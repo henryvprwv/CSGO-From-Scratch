@@ -87,6 +87,18 @@ namespace
 	};
 	constexpr int kGloveCount = static_cast<int>(sizeof(kGloves) / sizeof(kGloves[0]));
 
+	bool IsWearableClass(const CClientClass* Class)
+	{
+		return Class && Class->NetworkName && std::strcmp(Class->NetworkName, "CEconWearable") == 0;
+	}
+
+	CEntity* FindWearable(IClientEntityList& Entities, unsigned long Handle)
+	{
+		if (Handle == 0 || Handle == 0xfffffffful) return nullptr;
+		auto* Entity = Entities.GetClientEntityFromHandle(Handle);
+		return Entity && IsWearableClass(Entity->GetClientClass()) ? Entity : nullptr;
+	}
+
 	bool IsKnifeDef(int Def)
 	{
 		return Def == 41 || Def == 42 || Def == 59 || Def == 80 || (Def >= 500 && Def <= 530);
@@ -225,6 +237,24 @@ namespace
 
 	int KnifeViewModelIndex(const KnifeDef& K) { return ModelIndex(std::string("models/weapons/v_knife_") + K.Model + ".mdl"); }
 	int KnifeWorldModelIndex(const KnifeDef& K) { return ModelIndex(std::string("models/weapons/w_knife_") + K.Model + ".mdl"); }
+
+	bool HasKnifeWeaponData(short Definition)
+	{
+		// CBaseCombatWeapon::GetViewModel resolves IWeaponSystem::GetWeaponData (slot 2).
+		// Use the same lookup directly, so an unavailable definition never reaches that call on an entity.
+		static void* const System = []() -> void*
+		{
+			auto* Lookup = GetMemory()->FindPattern("client.dll",
+				"A1 ? ? ? ? B9 ? ? ? ? 6A 00 FF 50 08 8B 40 30 C2 04 00");
+			if (!Lookup) return nullptr;
+			auto* Object = At<void*>(Lookup, 6);
+			if (Object != At<void*>(Lookup, 1) || !Readable(Object, sizeof(void*))) return nullptr;
+			auto* VTable = At<void**>(Object, 0);
+			return Readable(VTable, 3 * sizeof(void*)) && VTable[2] ? Object : nullptr;
+		}();
+		return Definition > 0 && System &&
+			GetMemory()->Call<const void*>(System, 2, static_cast<std::uint32_t>(Definition)) != nullptr;
+	}
 
 	int QualityFor(bool Knife, const SkinEntry& E)
 	{
@@ -494,7 +524,7 @@ namespace
 			{
 				CEntity* Weapon = I->EntityList->GetClientEntityFromHandle(ViewModel->ViewModelWeapon());
 				if (Weapon && IsKnifeDef(Weapon->GetItemDefinitionIndex()))
-					if (const KnifeDef* K = SelectedKnife())
+					if (const KnifeDef* K = SelectedKnife(); K && KnifeViewModelIndex(*K) > 0)
 						Copy.Value.Int = RemapSequence(K->Def, static_cast<int>(Copy.Value.Int));
 			}
 		}
@@ -733,6 +763,10 @@ void SkinChanger::ApplyWeapons()
 
 	std::uint32_t Signature = 0;
 	std::vector<StickerTarget> NewTargets;
+	const KnifeDef* Knife = SelectedKnife();
+	const int KnifeView = Knife ? KnifeViewModelIndex(*Knife) : 0;
+	const int KnifeWorld = KnifeView > 0 ? KnifeWorldModelIndex(*Knife) : 0;
+	const bool KnifeDefinitionReady = KnifeView > 0 && HasKnifeWeaponData(Knife->Def);
 	const unsigned long* Handles = &Local->MyWeapons();
 	for (int N = 0; N < 64; ++N)
 	{
@@ -747,26 +781,32 @@ void SkinChanger::ApplyWeapons()
 
 		if (IsKnifeDef(Def))
 		{
-			const KnifeDef* K = SelectedKnife();
-			if (!K && S.KnifeSkin.PaintKit <= 0) continue;
-
-			if (K)
+			if (KnifeView > 0)
 			{
-				const int View = KnifeViewModelIndex(*K);
-				if (View > 0)
+				if (KnifeDefinitionReady)
 				{
-					Weapon->GetItemDefinitionIndex() = K->Def;
-					Weapon->ModelIndex() = View;
-
-					const int World = KnifeWorldModelIndex(*K);
-					const unsigned long WorldHandle = Weapon->WeaponWorldModel();
-					if (World > 0 && WorldHandle != 0xFFFFFFFF)
-						if (CEntity* WorldModel = I->EntityList->GetClientEntityFromHandle(WorldHandle))
-							WorldModel->ModelIndex() = World;
+					if (Def != Knife->Def)
+					{
+						KnifeDefinitions.try_emplace(Handle, KnifeDefinitionOverride{ Def, Knife->Def });
+						Weapon->GetItemDefinitionIndex() = Knife->Def;
+					}
+					WriteSkin(Weapon, Account, true, S.KnifeSkin);
 				}
-			}
+				else
+				{
+					static std::unordered_set<short> Warned;
+					if (Warned.insert(Knife->Def).second)
+						std::cout << "[Skins] " << Knife->Name << " weapon data unavailable; using the model and animations only\n";
+				}
 
-			WriteSkin(Weapon, Account, true, S.KnifeSkin);
+				Weapon->ModelIndex() = KnifeView;
+				const unsigned long WorldHandle = Weapon->WeaponWorldModel();
+				if (KnifeWorld > 0 && WorldHandle != 0xFFFFFFFF)
+					if (CEntity* WorldModel = I->EntityList->GetClientEntityFromHandle(WorldHandle))
+						WorldModel->ModelIndex() = KnifeWorld;
+			}
+			else if (!Knife && S.KnifeSkin.PaintKit > 0)
+				WriteSkin(Weapon, Account, true, S.KnifeSkin);
 			continue;
 		}
 
@@ -800,6 +840,26 @@ void SkinChanger::ApplyWeapons()
 	{
 		WeaponSignature = Signature;
 		HudRefreshAt[0] = GetTickCount64() + 400;
+	}
+}
+
+void SkinChanger::RestoreKnifeDefinitions(short KeepDefinition)
+{
+	auto* List = GetInterfaces()->EntityList;
+	for (auto It = KnifeDefinitions.begin(); It != KnifeDefinitions.end();)
+	{
+		const auto& Change = It->second;
+		CEntity* Weapon = List->GetClientEntityFromHandle(It->first);
+		if (Weapon && Weapon->GetItemDefinitionIndex() == Change.Replacement)
+		{
+			if (Change.Replacement == KeepDefinition)
+			{
+				++It;
+				continue;
+			}
+			Weapon->GetItemDefinitionIndex() = Change.Original;
+		}
+		It = KnifeDefinitions.erase(It);
 	}
 }
 
@@ -926,28 +986,22 @@ bool __fastcall FireEventClientSideHook(void* This, void* Edx, IGameEvent* Event
 
 void SkinChanger::ReleaseGlove()
 {
-	if (!GloveEntity) return;
-
-	auto I = GetInterfaces();
-	if (I->Engine->IsInGame())
-	{
-		if (CEntity* Glove = I->EntityList->GetClientEntity(GloveEntity))
-		{
-			if (CEntity* Local = CEntity::GetLocalPlayer())
-			{
-				unsigned long* Wearables = &Local->MyWearables();
-				if ((Wearables[0] & 0xFFFF) == static_cast<unsigned long>(GloveEntity))
-					Wearables[0] = 0xFFFFFFFF;
-			}
-
-			// IClientNetworkable::Release
-			GetMemory()->Call<void>(reinterpret_cast<void*>(reinterpret_cast<std::uintptr_t>(Glove) + 0x8), 1);
-		}
-	}
-
-	GloveEntity = 0;
+	const unsigned long Handle = CreatedGloveHandle;
+	CreatedGloveHandle = InvalidGloveHandle;
+	AppliedGloveHandle = InvalidGloveHandle;
 	GloveAppliedKit = -1;
 	GloveAppliedDef = 0;
+
+	auto I = GetInterfaces();
+	if (Handle == InvalidGloveHandle || !I->Engine->IsInGame()) return;
+
+	if (CEntity* Local = CEntity::GetLocalPlayer(); Local && Local->MyWearables() == Handle)
+		Local->MyWearables() = InvalidGloveHandle;
+
+	// A server entity can reuse the index after a full update or respawn.
+	if (FindWearable(*I->EntityList, Handle))
+		if (auto* Networkable = I->EntityList->GetClientNetworkableFromHandle(Handle))
+			GetMemory()->Call<void>(Networkable, 1);   // IClientNetworkable::Release
 }
 
 // The gloves are a CEconWearable in m_hMyWearables[0]. If the player has none, one is created the way
@@ -975,50 +1029,57 @@ void SkinChanger::ApplyGloves()
 	if (I->Engine->GetPlayerInfo(I->Engine->GetLocalPlayer(), &Info))
 		Account = static_cast<int>(Info.XUID & 0xFFFFFFFF);
 
-	unsigned long* Wearables = &Local->MyWearables();
+	unsigned long& Wearable = Local->MyWearables();
+	auto& Entities = *I->EntityList;
 
-	CEntity* Glove = nullptr;
-	if (Wearables[0] != 0xFFFFFFFF && Wearables[0])
-		Glove = I->EntityList->GetClientEntityFromHandle(Wearables[0]);
+	CEntity* Glove = FindWearable(Entities, Wearable);
+	if (Glove && CreatedGloveHandle != InvalidGloveHandle && Wearable != CreatedGloveHandle)
+		ReleaseGlove();
 
-	// our own glove survived a respawn but the server dropped the handle: take it back
-	if (!Glove && GloveEntity)
+	// Reattach our wearable only while its original handle and class still resolve.
+	if (!Glove && CreatedGloveHandle != InvalidGloveHandle)
 	{
-		Glove = I->EntityList->GetClientEntity(GloveEntity);
-		if (Glove) Wearables[0] = static_cast<unsigned long>(GloveEntity) | (static_cast<unsigned long>(GloveSerial) << 16);
-		else GloveEntity = 0;
+		Glove = FindWearable(Entities, CreatedGloveHandle);
+		if (Glove) Wearable = CreatedGloveHandle;
+		else CreatedGloveHandle = InvalidGloveHandle;
 	}
 
 	bool Created = false;
+	void* Networkable = Glove ? Entities.GetClientNetworkableFromHandle(Wearable) : nullptr;
 	if (!Glove)
 	{
 		CClientClass* Class = nullptr;
 		for (CClientClass* C = I->Client->GetAllClasses(); C; C = C->Next)
-			if (C->NetworkName && std::strcmp(C->NetworkName, "CEconWearable") == 0) { Class = C; break; }
+			if (IsWearableClass(C)) { Class = C; break; }
 
 		if (!Class || !Class->CreateFn) return;
 
-		const int Entry = I->EntityList->GetHighestEntityIndex() + 1;
+		const int Entry = Entities.GetHighestEntityIndex() + 1;
 		const int Serial = 1 + std::rand() % 0xFFF;
 		if (Entry <= 0 || Entry >= 0x7FF) return;
 
+		// CBaseHandle uses 16 bits each for the entry and serial number.
+		const unsigned long Handle = static_cast<unsigned long>(Entry) | (static_cast<unsigned long>(Serial) << 16);
 		using CreateFn = void* (__cdecl*)(int, int);
-		reinterpret_cast<CreateFn>(Class->CreateFn)(Entry, Serial);
+		Networkable = reinterpret_cast<CreateFn>(Class->CreateFn)(Entry, Serial);
+		if (!Networkable) return;
+		Glove = FindWearable(Entities, Handle);
+		if (!Glove || Entities.GetClientNetworkableFromHandle(Handle) != Networkable)
+		{
+			GetMemory()->Call<void>(Networkable, 1);
+			return;
+		}
 
-		Glove = I->EntityList->GetClientEntity(Entry);
-		if (!Glove) return;
-
-		GloveEntity = Entry;
-		GloveSerial = Serial;
-		Wearables[0] = static_cast<unsigned long>(Entry) | (static_cast<unsigned long>(Serial) << 16);
+		CreatedGloveHandle = Handle;
+		Wearable = Handle;
 		Created = true;
 	}
+	if (!Networkable) return;
 
 	// something about the glove changed: let the game re-read it
 	const int Signature = S.GloveSkin.PaintKit ^ (S.GloveSkin.Seed << 16) ^ static_cast<int>(S.GloveSkin.Wear * 100000.f);
-	const bool Changed = Created || GloveAppliedDef != G->Def || GloveAppliedKit != Signature;
+	const bool Changed = Created || AppliedGloveHandle != Wearable || GloveAppliedDef != G->Def || GloveAppliedKit != Signature;
 
-	void* Networkable = reinterpret_cast<void*>(reinterpret_cast<std::uintptr_t>(Glove) + 0x8);
 	if (Created) GetMemory()->Call<void>(Networkable, 6, 0);   // PreDataUpdate(DATA_UPDATE_CREATED)
 
 	Glove->GetItemDefinitionIndex() = G->Def;
@@ -1031,6 +1092,7 @@ void SkinChanger::ApplyGloves()
 	{
 		GetMemory()->Call<void>(Networkable, 7, 0);                   // PostDataUpdate
 		GetMemory()->Call<void>(Networkable, 5, Created ? 0 : 1);     // OnDataChanged
+		AppliedGloveHandle = Wearable;
 		GloveAppliedDef = G->Def;
 		GloveAppliedKit = Signature;
 	}
@@ -1070,7 +1132,9 @@ void SkinChanger::OnFrameStage(int Stage)
 	if (!I->Engine->IsInGame())
 	{
 		++g_ModelGeneration;   // model indices belong to one server connection
-		GloveEntity = 0;   // the entity list is gone
+		KnifeDefinitions.clear();
+		CreatedGloveHandle = InvalidGloveHandle;
+		AppliedGloveHandle = InvalidGloveHandle;
 		GloveAppliedKit = -1;
 		return;
 	}
@@ -1082,6 +1146,18 @@ void SkinChanger::OnFrameStage(int Stage)
 		NetOk = NetVarsPresent();
 	}
 	if (!NetOk) return;
+
+	if (!KnifeDefinitions.empty())
+	{
+		if (!S.Enabled || Stage == FRAME_NET_UPDATE_START || Stage == FRAME_NET_UPDATE_POSTDATAUPDATE_START)
+			RestoreKnifeDefinitions();
+		else if (Stage == FRAME_RENDER_START)
+		{
+			// The original render-start handler updates the view-model cache from the inventory.
+			const KnifeDef* Knife = SelectedKnife();
+			RestoreKnifeDefinitions(Knife && HasKnifeWeaponData(Knife->Def) ? Knife->Def : 0);
+		}
+	}
 
 	if (!ProxyTried) InstallSequenceProxy();
 
@@ -1172,6 +1248,8 @@ void SkinChanger::Shutdown()
 	ProxyInstalled = false;
 
 	ReleaseGlove();
+	if (!KnifeDefinitions.empty() && GetInterfaces()->Engine->IsInGame()) RestoreKnifeDefinitions();
+	KnifeDefinitions.clear();
 
 	// take every skin, knife, glove and agent off: the server resends all entities as they really are
 	if (Applied && GetInterfaces()->Engine->IsInGame())
@@ -1541,44 +1619,40 @@ bool SkinChanger::DrawSkinDetail(const char* Id, SkinEntry& Entry, short Def, co
 		}
 
 		ImGui::TextDisabled("%s", Title);
+		UI::Options("Finish", [&]
+		{
+			Changed |= ImGui::SliderFloat("Wear", &Entry.Wear, 0.f, 1.f, "%.4f");
+			ImGui::SetItemTooltip("0 = factory new, 0.07 minimal wear, 0.15 field-tested, 0.38 well-worn, 0.45+ battle-scarred");
+			static const struct { const char* Name; float Wear; } Presets[] =
+				{ { "FN", 0.001f }, { "MW", 0.10f }, { "FT", 0.25f }, { "WW", 0.41f }, { "BS", 0.60f } };
+			for (int I = 0; I < IM_ARRAYSIZE(Presets); ++I)
+			{
+				if (I) ImGui::SameLine(0.f, 6.f);
+				if (ImGui::Button(Presets[I].Name, ImVec2(41.f, 26.f)))
+				{
+					Entry.Wear = Presets[I].Wear;
+					Changed = true;
+				}
+			}
+			Changed |= ImGui::InputInt("Pattern seed", &Entry.Seed);
+		});
+		Entry.Seed = std::clamp(Entry.Seed, 0, 1000);
 		UI::Card("##Picked", ImVec2(LeftWidth, 186.f), true, VisibleTexture(Image), Name.c_str(), RarityColor(Rarity));
 
-		ImGui::Spacing();
-		ImGui::TextDisabled("Wear");
-		ImGui::SetNextItemWidth(-FLT_MIN);
-		Changed |= ImGui::SliderFloat("##Wear", &Entry.Wear, 0.f, 1.f, "%.4f");
-		ImGui::SetItemTooltip("0 = factory new, 0.07 minimal wear, 0.15 field-tested, 0.38 well-worn, 0.45+ battle-scarred");
-
-		static const struct { const char* Name; float Wear; } Presets[] =
-			{ { "FN", 0.001f }, { "MW", 0.10f }, { "FT", 0.25f }, { "WW", 0.41f }, { "BS", 0.60f } };
-		for (int I = 0; I < 5; ++I)
-		{
-			if (I) ImGui::SameLine(0.f, 6.f);
-			if (ImGui::Button(Presets[I].Name, ImVec2(41.f, 26.f)))
-			{
-				Entry.Wear = Presets[I].Wear;
-				Changed = true;
-			}
-		}
-
-		ImGui::TextDisabled("Pattern seed");
-		ImGui::SetNextItemWidth(-FLT_MIN);
-		Changed |= ImGui::InputInt("##Seed", &Entry.Seed);
-		Entry.Seed = std::clamp(Entry.Seed, 0, 1000);
-
 		Changed |= UI::Toggle("StatTrak", &Entry.StatTrak);
-		if (Entry.StatTrak)
+		if (Entry.StatTrak && Entry.Souvenir)
 		{
-			if (Entry.Souvenir) { Entry.Souvenir = false; Changed = true; }
-			ImGui::SetNextItemWidth(-FLT_MIN);
-			Changed |= ImGui::InputInt("##Count", &Entry.StatTrakCount, 1, 100);
-			Entry.StatTrakCount = std::clamp(Entry.StatTrakCount, 0, 999999);
-
-			static const char* Modes[] = { "Static", "Counts up every kill" };
-			ImGui::SetNextItemWidth(-FLT_MIN);
-			ImGui::Combo("##StatMode", &Entry.StatTrakMode, Modes, IM_ARRAYSIZE(Modes));
-			ImGui::SetItemTooltip("Static: the number stays as you typed it.\nCounts up: it goes up by one for each kill you get with this weapon (knife kills count for the knife).\nThe weapons are rebuilt a moment after each kill so the new number shows (needs Auto update).");
+			Entry.Souvenir = false;
+			Changed = true;
 		}
+		UI::Options("StatTrak", [&]
+		{
+			Changed |= ImGui::InputInt("Count", &Entry.StatTrakCount, 1, 100);
+			static const char* Modes[] = { "Static", "Counts up every kill" };
+			ImGui::Combo("Mode", &Entry.StatTrakMode, Modes, IM_ARRAYSIZE(Modes));
+			ImGui::SetItemTooltip("Static: the number stays as you typed it.\nCounts up: it goes up by one for each kill you get with this weapon (knife kills count for the knife).\nThe weapons are rebuilt a moment after each kill so the new number shows (needs Auto update).");
+		});
+		if (Entry.StatTrak) Entry.StatTrakCount = std::clamp(Entry.StatTrakCount, 0, 999999);
 
 		if (UI::Toggle("Souvenir", &Entry.Souvenir))
 		{
@@ -1605,35 +1679,30 @@ bool SkinChanger::DrawSkinDetail(const char* Id, SkinEntry& Entry, short Def, co
 				ImGui::PushID(I);
 				const bool Open = Picking == I;
 				if (Open) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(UI::Accent.x, UI::Accent.y, UI::Accent.z, 0.45f));
-				if (ImGui::Button((Label + "###slot").c_str(), ImVec2(St.Kit > 0 ? -38.f : -FLT_MIN, 0.f)))
+				const float ButtonSpace = 2.f * (UI::GearSize + ImGui::GetStyle().ItemSpacing.x);
+				if (ImGui::Button((Label + "###slot").c_str(), ImVec2(St.Kit > 0 ? -ButtonSpace : -FLT_MIN, UI::GearSize)))
 					Picking = Open ? -1 : I;
 				if (Open) ImGui::PopStyleColor();
 				ImGui::SetItemTooltip("%s", Label.c_str());
 
 				if (St.Kit > 0)
 				{
-					ImGui::SameLine(0.f, 4.f);
-					if (ImGui::Button("x", ImVec2(-FLT_MIN, 0.f)))
+					ImGui::SameLine();
+					if (ImGui::Button("x", ImVec2(UI::GearSize, UI::GearSize)))
 					{
 						St = StickerSlot{};
 						Changed = true;
 					}
 					ImGui::SetItemTooltip("Remove this sticker");
+					if (St.Kit > 0)
+						UI::Options("Sticker", [&]
+						{
+							Changed |= ImGui::SliderFloat("Scrape", &St.Wear, 0.f, 1.f, "%.2f");
+							Changed |= ImGui::SliderFloat("Rotation", &St.Rotation, -180.f, 180.f, "%.0f deg");
+							Changed |= ImGui::SliderFloat("Scale", &St.Scale, 0.5f, 2.f, "%.2f");
+						});
 				}
 				ImGui::PopID();
-			}
-
-			// the open slot's look
-			if (Picking >= 0 && Entry.Stickers[Picking].Kit > 0)
-			{
-				StickerSlot& St = Entry.Stickers[Picking];
-				ImGui::TextDisabled("Slot %d", Picking + 1);
-				ImGui::SetNextItemWidth(-FLT_MIN);
-				Changed |= ImGui::SliderFloat("##StickerWear", &St.Wear, 0.f, 1.f, "scrape %.2f");
-				ImGui::SetNextItemWidth(-FLT_MIN);
-				Changed |= ImGui::SliderFloat("##StickerRotation", &St.Rotation, -180.f, 180.f, "rotation %.0f deg");
-				ImGui::SetNextItemWidth(-FLT_MIN);
-				Changed |= ImGui::SliderFloat("##StickerScale", &St.Scale, 0.5f, 2.f, "scale %.2f");
 			}
 
 			ImGui::TextDisabled("Click a slot to pick its sticker.\nSlots the weapon doesn't have are ignored.");
@@ -1712,12 +1781,13 @@ void SkinChanger::DrawMenu()
 	}
 
 	if (UI::Toggle("Enable skin changer", &S.Enabled)) MarkDirty();
-	ImGui::SameLine(240.f);
-	UI::Toggle("Auto update", &S.AutoUpdate);
-	ImGui::SetItemTooltip("Asks the server to resend everything when you change something, so it shows right away.");
-	ImGui::SameLine(400.f);
-	UI::Toggle("All finishes on all weapons", &S.AllFinishes);
-	ImGui::SetItemTooltip("Lists every skin for every weapon, not only the ones the weapon really has.");
+	UI::Options("Skin changer", [&]
+	{
+		UI::Toggle("Auto update", &S.AutoUpdate);
+		ImGui::SetItemTooltip("Asks the server to resend everything when you change something, so it shows right away.");
+		UI::Toggle("All finishes on all weapons", &S.AllFinishes);
+		ImGui::SetItemTooltip("Lists every skin for every weapon, not only the ones the weapon really has.");
+	});
 
 	{
 		std::lock_guard Lock(KitLock);

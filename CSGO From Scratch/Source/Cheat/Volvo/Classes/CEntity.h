@@ -22,6 +22,7 @@ public:
 	NETVAR(ResumeZoom, "CCSPlayer->m_bResumeZoom", bool);
 	NETVAR(IsDefusing, "CCSPlayer->m_bIsDefusing", bool);
 	NETVAR(HasDefuser, "CCSPlayer->m_bHasDefuser", bool);
+	NETVAR(IsInBuyZone, "CCSPlayer->m_bInBuyZone", bool);
 	NETVAR(OwnerEntity, "CBaseEntity->m_hOwnerEntity", unsigned long);
 
 	// planted bomb (CPlantedC4)
@@ -37,6 +38,7 @@ public:
 
 	// weapon stuff:
 	NETVAR(GetClip, "CBaseCombatWeapon->m_iClip1", int);
+	NETVAR(WeaponOwner, "CBaseCombatWeapon->m_hOwner", unsigned long);
 
 	// nade stuff:
 	NETVAR(IsPinPulled, "CBaseCSGrenade->m_bPinPulled", bool);
@@ -48,6 +50,7 @@ public:
 
 	// collision / misc:
 	NETVAR(GetCollisionGroup, "CBaseEntity->m_CollisionGroup", int);
+	NETVAR(GetEffects, "CBaseEntity->m_fEffects", int);
 	NETVAR(GetViewOffset, "CCSPlayer->m_vecViewOffset[0]", Vector);
 	NETVAR(IsGlassBroken, "CBreakableSurface->m_bIsBroken", bool);
 
@@ -73,6 +76,8 @@ public:
 	NETVAR(GetNextAttack, "CCSPlayer->m_flNextAttack", float);
 	NETVAR(GetNextPrimaryAttack, "CLocalActiveWeaponData->m_flNextPrimaryAttack", float);
 	NETVAR(GetNextSecondaryAttack, "CLocalActiveWeaponData->m_flNextSecondaryAttack", float);
+	NETVAR(GetAccuracyPenalty, "CWeaponCSBase->m_fAccuracyPenalty", float);
+	NETVAR(GetRecoilIndex, "CWeaponCSBase->m_flRecoilIndex", float);
 
 	NETVAR(DefaultFov, "CBasePlayer->m_iDefaultFOV", int);
 	NETVAR(FovTarget, "CBasePlayer->m_iFOV", int);            // zoom fov (0 = default)
@@ -158,9 +163,9 @@ public:
 		return GetHealth() > 0;
 	}
 
-	constexpr bool SetupBones(matrix3x4_t* Out, std::int32_t Max, float CurrentTime) noexcept
+	constexpr bool SetupBones(matrix3x4_t* Out, std::int32_t Max, float CurrentTime, int Mask = 0x000FFF00) noexcept
 	{
-		return GetMemory()->Call<bool>(this + 0x4, 13, Out, Max, 0x000FFF00, CurrentTime);
+		return GetMemory()->Call<bool>(this + 0x4, 13, Out, Max, Mask, CurrentTime);
 	}
 
 	constexpr std::int32_t GetIndex() noexcept

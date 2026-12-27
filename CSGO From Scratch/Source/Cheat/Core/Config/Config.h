@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string>
+
 // one sticker on a weapon (EStickerAttributeType: id, wear, scale, rotation)
 struct StickerSlot
 {
@@ -43,6 +45,8 @@ struct KeyBind
 // Everything the menu can change. Features read from here each tick/frame.
 struct Config
 {
+	enum RageStopMode { RageStopFull, RageStopSlowWalk, RageStopAccuracy };
+
 	// defaults match how each feature behaved before the menu existed
 	struct
 	{
@@ -62,7 +66,6 @@ struct Config
 			bool Enabled = false;
 			KeyBind Bind;
 			float MaxTime = 0.2f;        // how far back at most, seconds
-			float Fov = 10.f;            // only records this close to the crosshair, degrees
 			bool Draw = true;
 			float Color[4] = { 1.f, 1.f, 1.f, 0.6f };
 		} Backtrack;
@@ -74,7 +77,6 @@ struct Config
 			KeyBind Bind;
 			bool Silent = true;           // your screen doesn't move
 			bool AutoFire = true;
-			float Fov = 180.f;            // degrees from the crosshair
 
 			// hitboxes to scan
 			bool Head = true;
@@ -104,7 +106,9 @@ struct Config
 			float PointColor[4] = { 0.35f, 0.7f, 1.f, 1.f };
 
 			bool AutoStop = true;         // stop moving when the hit chance is too low
-			int AutoStopMode = 0;         // 0 full stop, 1 slow walk (just under the speed that costs accuracy)
+			int AutoStopMode = RageStopAccuracy;
+			int SlowWalkSpeed = 15;       // percent of weapon movement speed
+			bool AirAutoStop = false;
 			bool AutoScope = true;
 			int Target = 0;               // 0 closest to crosshair, 1 most damage, 2 lowest health
 		} Rage;
@@ -119,7 +123,9 @@ struct Config
 		int YawBase = 1;              // 0 view angles, 1 at targets
 		int Yaw = 1;                  // 0 off, 1 backward, 2 spin, 3 jitter, 4 sideways
 		float YawOffset = 0.f;        // degrees added to the yaw
-		float JitterRange = 40.f;     // degrees between the two jitter sides
+		float JitterRange = 40.f;     // total yaw spread in degrees
+		int JitterPattern = 0;        // 0 two-way, 1 three-way, 2 random
+		int JitterInterval = 1;       // command ticks per angle
 		float SpinSpeed = 30.f;       // degrees per tick
 		// these keys face left / right / back (press again to turn off)
 		int ManualLeft = 0x25;        // VK_LEFT
@@ -197,10 +203,23 @@ struct Config
 		float TintColor[4] = { 0.6f, 0.7f, 1.f, 1.f };
 		bool Sky = false;              // colour the sky
 		float SkyColor[4] = { 0.05f, 0.05f, 0.12f, 1.f };
+		bool TintReplacementSkybox = false;
+		std::string SkyboxName;         // empty uses the map's skybox
 		bool Props = true;             // darken props (crates, barrels, ...) like the world
 		float PropAlpha = 1.f;         // 1 = solid
 		float WallAlpha = 1.f;         // 1 = solid; below that you see through walls
 	} World;
+
+	struct
+	{
+		bool Enabled = false;
+		KeyBind Bind;
+		int Type = 0;                // 0 particle rain, 1 particle snow, 2 thunderstorm
+		float Density = 1.f;         // particle control point 3, 0.25..3 (25..300%)
+		int LightningFrequency = 4;
+		bool LightningOnKill = false; // can run with Weather disabled
+		float Volume = 0.6f;
+	} Weather;
 
 	struct
 	{
@@ -226,6 +245,15 @@ struct Config
 			bool Damage = true;       // how much the explosion would do to you
 			float Color[4] = { 1.f, 0.85f, 0.3f, 1.f };
 		} Bomb;
+
+		struct
+		{
+			bool Enabled = false;
+			KeyBind Bind;
+			int Range = 1000;
+			int LabelLimit = 12;
+			float Color[4] = { 1.f, 1.f, 1.f, 1.f };
+		} DroppedGear;
 	} ESP;
 
 	struct
@@ -273,13 +301,21 @@ struct Config
 	struct
 	{
 		bool KillHealthShotEffect = true;
+		bool Sounds = false;
+		bool WorldHitMarker = false;
+		bool ScreenHitMarker = false;
+		bool HitSound = true;
+		bool KillSound = true;
+		int HitSoundChoice = 0;
+		int KillSoundChoice = 1;
 
 		// holds use on the planted bomb for you when you are close enough; aims at it in the command only
 		bool AutoDefuse = false;
 		KeyBind AutoDefuseBind;
 		bool DefuseOnlyInTime = true;   // only start when the defuse can finish before it goes off
-		bool BulletTracers = false;   // was switched off in code
+		bool BulletTracers = false;
 		KeyBind BulletTracersBind;
+		bool TracerHitsOnly = false;
 		float TracerColor[4] = { 1.f, 1.f, 1.f, 1.f };
 
 		bool AutoBuy = false;

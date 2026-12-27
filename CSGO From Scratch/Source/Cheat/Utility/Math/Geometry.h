@@ -28,13 +28,105 @@ namespace Geometry
 		return L > 0.f ? V * (1.f / L) : Vector{ 0.f, 0.f, 0.f };
 	}
 
+	inline Vector TransformDirection(const Vector& V, const matrix3x4_t& M)
+	{
+		return {
+			M.m_flMatVal[0][0] * V.X + M.m_flMatVal[0][1] * V.Y + M.m_flMatVal[0][2] * V.Z,
+			M.m_flMatVal[1][0] * V.X + M.m_flMatVal[1][1] * V.Y + M.m_flMatVal[1][2] * V.Z,
+			M.m_flMatVal[2][0] * V.X + M.m_flMatVal[2][1] * V.Y + M.m_flMatVal[2][2] * V.Z };
+	}
+
 	// bone-space point -> world
 	inline Vector Transform(const Vector& P, const matrix3x4_t& M)
 	{
-		return {
-			M.m_flMatVal[0][0] * P.X + M.m_flMatVal[0][1] * P.Y + M.m_flMatVal[0][2] * P.Z + M.m_flMatVal[0][3],
-			M.m_flMatVal[1][0] * P.X + M.m_flMatVal[1][1] * P.Y + M.m_flMatVal[1][2] * P.Z + M.m_flMatVal[1][3],
-			M.m_flMatVal[2][0] * P.X + M.m_flMatVal[2][1] * P.Y + M.m_flMatVal[2][2] * P.Z + M.m_flMatVal[2][3] };
+		return TransformDirection(P, M) + M.GetOrigin();
+	}
+
+	// Distance from a capsule midpoint to its surface along a unit direction.
+	inline float CapsuleSurfaceDistance(const Vector& Dir, const Vector& Axis, float HalfLength, float Radius)
+	{
+		if (HalfLength <= 0.f) return Radius;
+
+		const float Along = std::min(std::abs(Dot(Dir, Axis)), 1.f);
+		const float Across = Length(Cross(Dir, Axis));
+		if (Radius * Along <= HalfLength * Across && Across > 0.f)
+			return Radius / Across;
+
+		const float CapOffset = HalfLength * Across;
+		return HalfLength * Along + std::sqrt(std::max(0.f, (Radius - CapOffset) * (Radius + CapOffset)));
+	}
+
+	// Entry and exit distances along a ray through a box in hitbox space.
+	inline float RayBox(const Vector& Start, const Vector& Dir, float Range, const Vector& Min, const Vector& Max,
+		const matrix3x4_t& BoxToWorld, float& Exit)
+	{
+		const Vector Offset = Start - BoxToWorld.GetOrigin();
+		const float Lower[] = { Min.X, Min.Y, Min.Z };
+		const float Upper[] = { Max.X, Max.Y, Max.Z };
+		float Near = 0.f;
+		float Far = Range;
+		for (int I = 0; I < 3; ++I)
+		{
+			const Vector Axis{ BoxToWorld.m_flMatVal[0][I], BoxToWorld.m_flMatVal[1][I], BoxToWorld.m_flMatVal[2][I] };
+			const float Origin = Dot(Offset, Axis);
+			const float Speed = Dot(Dir, Axis);
+			if (std::abs(Speed) < 1e-8f)
+			{
+				if (Origin < Lower[I] || Origin > Upper[I]) return -1.f;
+				continue;
+			}
+
+			const float T0 = (Lower[I] - Origin) / Speed;
+			const float T1 = (Upper[I] - Origin) / Speed;
+			Near = std::max(Near, std::min(T0, T1));
+			Far = std::min(Far, std::max(T0, T1));
+			if (Near > Far) return -1.f;
+		}
+		Exit = Far;
+		return Near;
+	}
+
+	// First contact with the cylinder or either rounded end. Axis and Dir are unit vectors.
+	inline float RayCapsuleEntry(const Vector& Start, const Vector& Dir, float Range, const Vector& A,
+		const Vector& Axis, float Length, float Radius)
+	{
+		const Vector Offset = Start - A;
+		const float Along = Dot(Offset, Axis);
+		const float RadiusSquared = Radius * Radius;
+		const Vector FromSegment = Offset - Axis * std::clamp(Along, 0.f, Length);
+		if (FromSegment.LengthSqr() <= RadiusSquared) return 0.f;
+
+		const float AxialSpeed = Dot(Dir, Axis);
+		const Vector Across = Offset - Axis * Along;
+		const Vector AcrossDirection = Dir - Axis * AxialSpeed;
+		const float AcrossSpeed = AcrossDirection.LengthSqr();
+		if (Length > 0.f && AcrossSpeed > 1e-12f)
+		{
+			const float ClosestTime = -Dot(Across, AcrossDirection) / AcrossSpeed;
+			const Vector ToAxis = Across + AcrossDirection * ClosestTime;
+			const float ChordSquared = RadiusSquared - ToAxis.LengthSqr();
+			if (ClosestTime >= 0.f && ChordSquared >= 0.f)
+			{
+				const float Entry = ClosestTime - std::sqrt(ChordSquared / AcrossSpeed);
+				const float AxialEntry = Along + AxialSpeed * Entry;
+				if (Entry >= 0.f && Entry <= Range && AxialEntry >= 0.f && AxialEntry <= Length)
+					return Entry;
+			}
+		}
+
+		const auto Sphere = [&](const Vector& FromCentre)
+		{
+			const float ClosestTime = -Dot(FromCentre, Dir);
+			if (ClosestTime < 0.f) return -1.f;
+			const float ChordSquared = RadiusSquared - (FromCentre + Dir * ClosestTime).LengthSqr();
+			if (ChordSquared < 0.f) return -1.f;
+			const float Entry = ClosestTime - std::sqrt(ChordSquared);
+			return Entry >= 0.f && Entry <= Range ? Entry : -1.f;
+		};
+		const float First = Sphere(Offset);
+		if (Length == 0.f) return First;
+		const float Second = Sphere(Offset - Axis * Length);
+		return First < 0.f || (Second >= 0.f && Second < First) ? Second : First;
 	}
 
 	// Ray (Start + Dir * t, 0 <= t <= Range, Dir unit length) against a capsule A-B with Radius.

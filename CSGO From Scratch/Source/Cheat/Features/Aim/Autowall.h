@@ -21,7 +21,8 @@ namespace Autowall
 	};
 
 	Result Simulate(CEntity* Local, const CCSWeaponInfo* Info, int WeaponType,
-		const Vector& Start, const Vector& Point, CEntity* Target, int HitGroup);
+		const Vector& Start, const Vector& Point, CEntity* Target, int HitGroup,
+		bool AllowPenetration = true, float MinWallDamage = 1.f);
 
 	// hit group multiplier, mp_damage_scale_*, and armor (what reaches health)
 	float ScaleDamage(float Damage, int HitGroup, CEntity* Target, const CCSWeaponInfo* Info);

@@ -1,8 +1,11 @@
 #include "Visuals.h"
 
 #include <algorithm>
+#include <array>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <string_view>
 #include <unordered_map>
 
 #include <d3d9.h>
@@ -31,15 +34,40 @@ namespace
 		return IM_COL32(B(C[0]), B(C[1]), B(C[2]), B(C[3] * AlphaScale));
 	}
 
-	int ClassId(CEntity* E)
-	{
-		auto Class = E ? E->GetClientClass() : nullptr;
-		return Class ? Class->ClassID : -1;
-	}
-
 	bool ToScreen(const Vector& World, Vector& Screen)
 	{
 		return !GetInterfaces()->DebugOverlay->ScreenPosition(World, Screen);   // true = off screen
+	}
+
+	bool IsWeaponClass(const CClientClass& Class)
+	{
+		for (const CRecvTable* Table = Class.Table; Table && Table->Count > 0;)
+		{
+			if (std::string_view(Table->Name) == "DT_BaseCombatWeapon") return true;
+			const auto& Base = Table->Props[0];
+			if (Base.Type != ESendPropType::DATATABLE || std::string_view(Base.Name) != "baseclass") break;
+			Table = Base.Table;
+		}
+		return false;
+	}
+
+	std::string GearName(std::string_view Icon)
+	{
+		if (Icon == "defuser") return "Defuse kit";
+		if (Icon == "ak47") return "AK-47";
+		if (Icon == "m4a1") return "M4A4";
+		if (Icon == "m4a1_silencer") return "M4A1-S";
+		if (Icon == "usp_silencer") return "USP-S";
+		if (Icon == "hkp2000") return "P2000";
+		if (Icon == "elite") return "Dual Berettas";
+		if (Icon == "smokegrenade") return "Smoke";
+		if (Icon == "hegrenade") return "HE grenade";
+		if (Icon == "incgrenade") return "Incendiary";
+
+		std::string Name(Icon);
+		for (char& C : Name)
+			C = C == '_' ? ' ' : static_cast<char>(std::toupper(static_cast<unsigned char>(C)));
+		return Name;
 	}
 
 	// CPlantedC4::DoExplosionDamage -> CCSGameRules::RadiusDamage (gaussian falloff, the world ignored)
@@ -116,30 +144,46 @@ void Visuals::OnPaintTraverse()
 {
 	Building = Frame{};
 
-	if (GetInterfaces()->Engine->IsInGame() && CEntity::GetLocalPlayer())
+	if (GetInterfaces()->Engine->IsInGame())
 	{
-		ScanBomb();
-		if (Keybinds::IsOn(GetConfig()->ESP)) ESP();
-		if (Keybinds::IsOn(GetConfig()->ESP.Bomb)) BombESP();
+		if (auto* Local = CEntity::GetLocalPlayer())
+		{
+			ScanWorldItems(*Local);
+			if (Keybinds::IsOn(GetConfig()->ESP)) ESP();
+			if (Keybinds::IsOn(GetConfig()->ESP.Bomb)) BombESP();
+		}
 	}
 
 	std::lock_guard Lock(ReadyLock);
 	std::swap(Ready, Building);
 }
 
-void Visuals::ScanBomb()
+void Visuals::ScanWorldItems(CEntity& Local)
 {
-	auto List = GetInterfaces()->EntityList;
+	auto* I = GetInterfaces();
+	auto* List = I->EntityList;
 	Planted = Dropped = nullptr;
 	CarrierIndex = 0;
 
+	struct GearLabel { Vector Screen; float DistanceSquared; const char* Icon; };
+	std::vector<GearLabel> Labels;
+	const auto& Gear = GetConfig()->ESP.DroppedGear;
+	const bool ShowGear = Keybinds::IsOn(Gear);
+	const float Range = static_cast<float>(std::clamp(Gear.Range, 200, 2500));
+	const Vector Origin = ShowGear ? Local.GetAbsOrigin() : Vector{};
+	const int DefuserModel = ShowGear ? I->ModelInfo->GetModelIndex("models/weapons/w_defuser.mdl") : -1;
+	int Width = 0, Height = 0;
+	if (ShowGear) I->Engine->GetScreenSize(Width, Height);
+
 	const int Highest = List->GetHighestEntityIndex();
-	for (int I = GetInterfaces()->GlobalVars->MaxClients + 1; I <= Highest; ++I)
+	for (int Index = I->GlobalVars->MaxClients + 1; Index <= Highest; ++Index)
 	{
-		CEntity* E = List->GetClientEntity(I);
+		CEntity* E = List->GetClientEntity(Index);
 		if (!E || E->IsDormant()) continue;
 
-		const int Id = ClassId(E);
+		const auto* Class = E->GetClientClass();
+		if (!Class) continue;
+		const int Id = Class->ClassID;
 		if (Id == CClientClass::CPlantedC4)
 		{
 			if (E->C4Ticking() && !E->C4Defused()) Planted = E;
@@ -151,6 +195,49 @@ void Visuals::ScanBomb()
 			else
 				Dropped = E;
 		}
+		else if (ShowGear)
+		{
+			constexpr int NoDraw = 1 << 5;   // EF_NODRAW in public/const.h
+			constexpr unsigned long InvalidHandle = 0xfffffffful;
+			const int Model = E->ModelIndex();
+			if (Model <= 0 || (E->GetEffects() & NoDraw)) continue;
+
+			const char* Icon = nullptr;
+			if (Model == DefuserModel) Icon = "defuser";
+			else if (IsWeaponClass(*Class) && E->WeaponOwner() == InvalidHandle)
+				Icon = WeaponIcon(E->GetItemDefinitionIndex());
+			if (!Icon) continue;
+
+			const Vector Position = E->GetAbsOrigin();
+			const float DistanceSquared = (Position - Origin).LengthSqr();
+			if (!(DistanceSquared < Range * Range)) continue;
+			Vector Screen;
+			if (ToScreen(Position + Vector{ 0.f, 0.f, 4.f }, Screen) &&
+				Screen.X >= 0.f && Screen.X < Width && Screen.Y >= 0.f && Screen.Y < Height)
+				Labels.push_back({ Screen, DistanceSquared, Icon });
+		}
+	}
+
+	constexpr int MaxLabels = 16;
+	const int Limit = std::clamp(Gear.LabelLimit, 1, MaxLabels);
+	std::ranges::sort(Labels, {}, &GearLabel::DistanceSquared);
+	std::array<Vector, MaxLabels> Drawn;
+	int Count = 0;
+	for (const auto& Label : Labels)
+	{
+		const Vector& Screen = Label.Screen;
+		if (std::any_of(Drawn.begin(), Drawn.begin() + Count, [&](const Vector& Other)
+		{
+			return std::abs(Screen.X - Other.X) < 70.f && std::abs(Screen.Y - Other.Y) < 28.f;
+		})) continue;
+
+		const float Fade = std::clamp((1.f - std::sqrt(Label.DistanceSquared) / Range) / 0.4f, 0.f, 1.f);
+		const auto Colour = Pack(Gear.Color, Fade);
+		if ((Colour >> IM_COL32_A_SHIFT) == 0) continue;
+		Building.Icons.push_back({ IconDir + Label.Icon + ".svg", Screen.X, Screen.Y - 19.f, 15.f, Colour, true });
+		Building.Texts.push_back({ GearName(Label.Icon), Screen.X, Screen.Y - 2.f, Colour, true });
+		Drawn[Count++] = Screen;
+		if (Count == Limit) break;
 	}
 }
 
@@ -308,7 +395,8 @@ void Visuals::Draw()
 		const float W = Ic.H * A;
 		const float X = Ic.Centre ? Ic.X - W * 0.5f : Ic.X;
 		const ImTextureID Id = (ImTextureID)(Tex);
-		D->AddImage(Id, ImVec2(X + 1.f, Ic.Y + 1.f), ImVec2(X + W + 1.f, Ic.Y + Ic.H + 1.f), ImVec2(0, 0), ImVec2(1, 1), IM_COL32(0, 0, 0, 160));
+		const auto Shadow = IM_COL32(0, 0, 0, (std::min)(160u, Ic.Colour >> IM_COL32_A_SHIFT));
+		D->AddImage(Id, ImVec2(X + 1.f, Ic.Y + 1.f), ImVec2(X + W + 1.f, Ic.Y + Ic.H + 1.f), ImVec2(0, 0), ImVec2(1, 1), Shadow);
 		D->AddImage(Id, ImVec2(X, Ic.Y), ImVec2(X + W, Ic.Y + Ic.H), ImVec2(0, 0), ImVec2(1, 1), Ic.Colour);
 	}
 
@@ -316,7 +404,8 @@ void Visuals::Draw()
 	{
 		const ImVec2 Size = ImGui::CalcTextSize(T.Str.c_str());
 		const float X = T.Centre ? T.X - Size.x * 0.5f : T.X;
-		D->AddText(ImVec2(X + 1.f, T.Y + 1.f), IM_COL32(0, 0, 0, 200), T.Str.c_str());
+		const auto Shadow = IM_COL32(0, 0, 0, (std::min)(200u, T.Colour >> IM_COL32_A_SHIFT));
+		D->AddText(ImVec2(X + 1.f, T.Y + 1.f), Shadow, T.Str.c_str());
 		D->AddText(ImVec2(X, T.Y), T.Colour, T.Str.c_str());
 	}
 

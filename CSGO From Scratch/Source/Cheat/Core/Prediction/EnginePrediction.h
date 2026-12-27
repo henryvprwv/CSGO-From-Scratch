@@ -18,6 +18,7 @@ public:
 
 	// gpGlobals->curtime while predicting: m_nTickBase * TICK_INTERVAL
 	float GetCurtime() const { return PredictedCurtime; }
+	float GetMoveSpeedLimit() const;
 
 private:
 	void FindPointers();

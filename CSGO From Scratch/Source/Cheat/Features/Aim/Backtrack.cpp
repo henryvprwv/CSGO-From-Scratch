@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 #include <Core/Interfaces/Interfaces.h>
 #include <Core/Config/Config.h>
@@ -17,6 +18,7 @@ namespace
 	constexpr float TeleportDistanceSqr = 64.f * 64.f;
 	constexpr float MaxTimeWindow = 0.2f;   // fabs(deltaTime) > 0.2f -> current position is used
 	constexpr float KeepSeconds = 1.f;      // records are only useful for a short while
+	constexpr int HitboxBoneMask = 0x00000100;
 
 	// ICvar::FindVar = 15, ConVar::GetFloat = 12
 	float CvarFloat(const char* Name, float Fallback)
@@ -25,11 +27,6 @@ namespace
 		if (auto Var = GetMemory()->Call<void*>(Cvar, 15, Name))
 			return GetMemory()->Call<float>(Var, 12);
 		return Fallback;
-	}
-
-	int TimeToTicks(float Time)
-	{
-		return static_cast<int>(0.5f + Time / GetInterfaces()->GlobalVars->IntervalPerTick);
 	}
 
 	float TicksToTime(int Ticks)
@@ -98,20 +95,24 @@ float Backtrack::ServerTime() const
 }
 
 // CLagCompensationManager::StartLagCompensation's checks for the tick_count we would send
-bool Backtrack::IsValid(float SimulationTime) const
+Backtrack::RecordTiming Backtrack::GetRecordTiming(bool UseHistory) const
 {
 	auto I = GetInterfaces();
 	const float Lerp = GetLerp();
 	const float MaxUnlag = CvarFloat("sv_maxunlag", 0.2f);
-	const float Curtime = ServerTime();
 
 	float Correct = Lerp;
 	if (auto Channel = I->Engine->GetNetChannelInfo())
 		Correct += Channel->GetLatency(INetChannelInfo::FLOW_OUTGOING);
-	Correct = std::clamp(Correct, 0.f, MaxUnlag);
 
+	return { I->GlobalVars->IntervalPerTick, ServerTime(), Lerp, MaxUnlag, std::clamp(Correct, 0.f, MaxUnlag),
+		UseHistory ? GetConfig()->Aim.Backtrack.MaxTime + Lerp : std::numeric_limits<float>::infinity() };
+}
+
+bool Backtrack::RecordTiming::IsValid(float SimulationTime) const
+{
 	// flTargetTime = TICKS_TO_TIME(cmd->tick_count) - m_fLerpTime
-	const float TargetTime = TicksToTime(TimeToTicks(SimulationTime + Lerp)) - Lerp;
+	const float TargetTime = static_cast<int>(0.5f + (SimulationTime + Lerp) / Interval) * Interval - Lerp;
 
 	const float Delta = Correct - (Curtime - TargetTime);
 	if (std::fabs(Delta) > MaxTimeWindow) return false;
@@ -120,8 +121,12 @@ bool Backtrack::IsValid(float SimulationTime) const
 	if (SimulationTime < static_cast<float>(static_cast<int>(Curtime - MaxUnlag))) return false;
 
 	// the user's own limit
-	const auto& Settings = GetConfig()->Aim.Backtrack;
-	return !Keybinds::IsOn(Settings) || Curtime - SimulationTime <= Settings.MaxTime + Lerp;
+	return Curtime - SimulationTime <= HistoryLimit;
+}
+
+int Backtrack::RecordTiming::TickCountFor(const Record& R) const
+{
+	return static_cast<int>(0.5f + (R.SimulationTime + Lerp) / Interval);
 }
 
 void Backtrack::Update()
@@ -172,13 +177,26 @@ void Backtrack::Update()
 			New.Model = Entity->GetModel();
 
 			// the client's bones are posed at the interpolated origin: shift them to the networked one
-			Entity->SetupBones(New.Bones.data(), 128, SimTime);
-			const Vector Shift = Origin - Entity->GetAbsOrigin();
-			for (auto& Bone : New.Bones)
+			auto Header = New.Model ? I->ModelInfo->GetStudioModel(New.Model) : nullptr;
+			auto Set = Header ? Header->HitboxSet(0) : nullptr;
+			if (!Set || !Entity->SetupBones(New.Bones.data(), static_cast<int>(New.Bones.size()), SimTime, HitboxBoneMask))
 			{
-				Bone.m_flMatVal[0][3] += Shift.X;
-				Bone.m_flMatVal[1][3] += Shift.Y;
-				Bone.m_flMatVal[2][3] += Shift.Z;
+				List.pop_front();
+			}
+			else
+			{
+				const Vector Shift = Origin - Entity->GetAbsOrigin();
+				std::array<bool, 128> Shifted{};
+				for (int Hitbox = 0; Hitbox < Set->NumHitboxes; ++Hitbox)
+				{
+					const int BoneIndex = Set->Hitbox(Hitbox)->Bone;
+					if (BoneIndex < 0 || BoneIndex >= static_cast<int>(New.Bones.size()) || Shifted[BoneIndex]) continue;
+					Shifted[BoneIndex] = true;
+					auto& Bone = New.Bones[BoneIndex];
+					Bone.m_flMatVal[0][3] += Shift.X;
+					Bone.m_flMatVal[1][3] += Shift.Y;
+					Bone.m_flMatVal[2][3] += Shift.Z;
+				}
 			}
 		}
 		else if (SimTime < List.front().SimulationTime)
@@ -224,9 +242,10 @@ void Backtrack::OnCreateMove(CUserCmd* Cmd)
 	const Vector Eye = pLocal->GetAbsOrigin() + pLocal->GetViewOffset();
 	const Vector Aim = Cmd->ViewAngles + pLocal->GetAimPunch() * 2.f;
 
-	float BestAngle = Settings.Fov;
+	float BestAngle = std::numeric_limits<float>::max();
 	const Record* Best = nullptr;
 	bool BestIsNewest = true;
+	const RecordTiming Timing = GetRecordTiming(true);
 
 	for (int Index = 1; Index <= std::min(I->GlobalVars->MaxClients, 64); ++Index)
 	{
@@ -234,7 +253,7 @@ void Backtrack::OnCreateMove(CUserCmd* Cmd)
 
 		for (size_t R = 0; R < List.size(); ++R)
 		{
-			if (!IsValid(List[R].SimulationTime)) continue;
+			if (!Timing.IsValid(List[R].SimulationTime)) continue;
 
 			const float Angle = Geometry::AngleTo(Eye, Aim, List[R].Head);
 			if (Angle < BestAngle)
@@ -249,12 +268,7 @@ void Backtrack::OnCreateMove(CUserCmd* Cmd)
 	// the newest update is what the server uses anyway
 	if (!Best || BestIsNewest) return;
 
-	Cmd->TickCount = TickCountFor(*Best);
-}
-
-int Backtrack::TickCountFor(const Record& R) const
-{
-	return TimeToTicks(R.SimulationTime + GetLerp());
+	Cmd->TickCount = Timing.TickCountFor(*Best);
 }
 
 void Backtrack::OnPaintTraverse()
@@ -264,6 +278,7 @@ void Backtrack::OnPaintTraverse()
 
 	auto I = GetInterfaces();
 	if (!I->Engine->IsInGame()) return;
+	const RecordTiming Timing = GetRecordTiming(true);
 
 	I->Surface->DrawSetColor(static_cast<int>(Settings.Color[0] * 255.f), static_cast<int>(Settings.Color[1] * 255.f),
 		static_cast<int>(Settings.Color[2] * 255.f), static_cast<int>(Settings.Color[3] * 255.f));
@@ -275,7 +290,7 @@ void Backtrack::OnPaintTraverse()
 		// skip the newest one: that is where the player is drawn anyway
 		for (size_t R = 1; R < List.size(); ++R)
 		{
-			if (!IsValid(List[R].SimulationTime)) continue;
+			if (!Timing.IsValid(List[R].SimulationTime)) continue;
 
 			Vector Screen;
 			if (I->DebugOverlay->ScreenPosition(List[R].Head, Screen)) continue;
@@ -294,12 +309,13 @@ bool Backtrack::TraceRecords(const Vector& Eye, const Vector& Direction, float R
 
 	float BestT = Range;
 	const Record* Best = nullptr;
+	const RecordTiming Timing = GetRecordTiming(true);
 
 	for (int Index = 1; Index <= std::min(I->GlobalVars->MaxClients, 64); ++Index)
 	{
 		for (const Record& R : Records[Index])
 		{
-			if (!R.Model || !IsValid(R.SimulationTime)) continue;
+			if (!R.Model || !Timing.IsValid(R.SimulationTime)) continue;
 
 			auto Hdr = I->ModelInfo->GetStudioModel(R.Model);
 			auto Set = Hdr ? Hdr->HitboxSet(0) : nullptr;
@@ -338,7 +354,7 @@ bool Backtrack::TraceRecords(const Vector& Eye, const Vector& Direction, float R
 		if (Trace.Fraction < 1.f) return false;
 	}
 
-	OutTickCount = TickCountFor(*Best);
+	OutTickCount = Timing.TickCountFor(*Best);
 	TickChosen = true;
 	return true;
 }

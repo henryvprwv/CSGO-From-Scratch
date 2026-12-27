@@ -4,9 +4,19 @@
 
 // public/materialsystem/imaterialvar.h, imaterial.h, imaterialsystem.h (vtable indices counted from the 2019 headers)
 
+class ITexture
+{
+public:
+	// public/materialsystem/itexture.h
+	bool IsError() noexcept { return GetMemory()->Call<bool>(this, 15); }
+};
+
 class IMaterialVar
 {
 public:
+	ITexture* GetTextureValue() noexcept { return GetMemory()->Call<ITexture*>(this, 0); }
+	bool IsDefined() noexcept { return GetMemory()->Call<bool>(this, 18); }
+
 	// MSVC puts overloaded virtuals in reverse order: index 11 is SetVecValue(float, float, float)
 	void SetVecValue(float X, float Y, float Z) noexcept
 	{
@@ -71,6 +81,16 @@ public:
 	bool IsErrorMaterial() noexcept
 	{
 		return GetMemory()->Call<bool>(this, 42);
+	}
+
+	float GetAlphaModulation() noexcept
+	{
+		return GetMemory()->Call<float>(this, 44);
+	}
+
+	void GetColorModulation(float (&Color)[3]) noexcept
+	{
+		GetMemory()->Call<void>(this, 45, &Color[0], &Color[1], &Color[2]);
 	}
 };
 

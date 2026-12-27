@@ -200,6 +200,10 @@
     <ClCompile Include="Source\Cheat\Core\Assets\Svg.cpp" />
     <ClCompile Include="Source\Cheat\Features\Skins\SkinChanger.cpp" />
     <ClCompile Include="Source\Cheat\Features\Visuals\WorldVisuals.cpp" />
+    <ClCompile Include="Source\Cheat\Features\Visuals\Weather.cpp" />
+    <ClCompile Include="Source\Cheat\Features\Visuals\WeatherController.cpp" />
+    <ClCompile Include="Source\Cheat\Features\Visuals\WeatherEffects.cpp" />
+    <ClCompile Include="Source\Cheat\Features\Visuals\WeatherParticleBridge.cpp" />
     <ClCompile Include="Source\Cheat\Features\Visuals\FovChanger.cpp" />
     <ClCompile Include="Source\Cheat\Core\Hooks\Hooks\HudScope.cpp" />
     <ClCompile Include="Source\Cheat\Core\Hooks\Hooks\FrameStageNotify.cpp" />
@@ -240,6 +244,7 @@
     <ClInclude Include="Source\Cheat\Core\Menu\Menu.h" />
     <ClInclude Include="Source\Cheat\Volvo\Interfaces\IVModelInfo.h" />
     <ClInclude Include="Source\Cheat\Features\Aim\Backtrack.h" />
+    <ClInclude Include="Source\Cheat\Features\Aim\RecordSelection.h" />
     <ClInclude Include="Source\Cheat\Features\Aim\Autowall.h" />
     <ClInclude Include="Source\Cheat\Features\Aim\Ragebot.h" />
     <ClInclude Include="Source\Cheat\Features\Aim\ShotLog.h" />
@@ -251,6 +256,10 @@
     <ClInclude Include="Source\Cheat\Core\Menu\Widgets.h" />
     <ClInclude Include="Source\Cheat\Features\Skins\SkinChanger.h" />
     <ClInclude Include="Source\Cheat\Features\Visuals\WorldVisuals.h" />
+    <ClInclude Include="Source\Cheat\Features\Visuals\Weather.h" />
+    <ClInclude Include="Source\Cheat\Features\Visuals\WeatherController.h" />
+    <ClInclude Include="Source\Cheat\Features\Visuals\WeatherEffects.h" />
+    <ClInclude Include="Source\Cheat\Features\Visuals\WeatherParticleBridge.h" />
     <ClInclude Include="Source\Cheat\Features\Visuals\FovChanger.h" />
     <ClInclude Include="Source\Cheat\Volvo\Classes\CViewSetup.h" />
     <ClInclude Include="Source\Cheat\Core\Hooks\Hooks\HudScope.h" />

@@ -82,10 +82,12 @@ void CheatManager::OnCreateMove(CUserCmd* Cmd)
 		// after Aim, so it sees the trigger bot's IN_ATTACK
 		GetBacktrack()->OnCreateMove(Cmd);
 
-		// after Movement/Aim so the final buttons/moves are what gets predicted
+		// Braking replaces this command's movement, so it needs the velocity before that movement.
+		const Vector InitialVelocity = pLocal->GetVelocity();
+		const bool StartedOnGround = (pLocal->GetFlags() & FL_ONGROUND) != 0;
 		GetEnginePrediction()->Start(Cmd);
 		// needs the predicted eye position / velocity / tick base
-		GetRagebot()->OnCreateMove(Cmd);
+		GetRagebot()->OnCreateMove(Cmd, InitialVelocity, StartedOnGround);
 		// fake duck: shots only leave from standing height (trigger bot's and ragebot's alike)
 		GetFakeDuck()->FilterAttack(Cmd);
 		// miss log: the ragebot's shot counts only if IN_ATTACK is still there
@@ -118,7 +120,7 @@ void CheatManager::OnPaintTraverse(int VGUIPannel)
 	{
 		GetVisuals()->OnPaintTraverse();
 		GetRemovals()->DrawScopeLines();
-		GetMisc()->DrawBulletTracers();
+		GetMisc()->DrawHitMarkers();
 		GetNadePred()->OnPaintTraverse();
 		GetBacktrack()->OnPaintTraverse();
 		GetQuickPeek()->OnPaintTraverse();

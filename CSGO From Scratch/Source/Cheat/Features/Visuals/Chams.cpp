@@ -1,5 +1,7 @@
 #include "Chams.h"
 
+#include <cmath>
+#include <format>
 #include <iostream>
 
 #include <Core/Interfaces/Interfaces.h>
@@ -27,6 +29,34 @@ Chams* GetChams()
 {
 	static Chams GChams{};
 	return &GChams;
+}
+
+void Chams::OnRenderStart()
+{
+	const auto I = GetInterfaces();
+	const auto& Settings = GetConfig()->Chams;
+	if (!I->Engine->IsInGame() || !Settings.Hidden.Enabled || !Keybinds::IsOn(Settings))
+	{
+		RestoreOcclusion();
+		return;
+	}
+	if (SavedOcclusion) return;
+
+	const auto Occlusion = I->ReadCvarFloat("r_occlusion");
+	if (!Occlusion || !std::isfinite(*Occlusion)) return;
+	SavedOcclusion = *Occlusion;
+	if (*Occlusion != 0.f) I->Engine->ClientCmdUnrestricted("r_occlusion 0");
+}
+
+void Chams::RestoreOcclusion()
+{
+	if (!SavedOcclusion) return;
+	if (*SavedOcclusion != 0.f)
+	{
+		const auto Command = std::format("r_occlusion {}", *SavedOcclusion);
+		GetInterfaces()->Engine->ClientCmdUnrestricted(Command.c_str());
+	}
+	SavedOcclusion.reset();
 }
 
 IMaterial* Chams::GetMaterial(int Index)

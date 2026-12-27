@@ -30,7 +30,6 @@ namespace
 		V("Aim.Backtrack.Enabled", C.Aim.Backtrack.Enabled);
 		V("Aim.Backtrack.Bind", C.Aim.Backtrack.Bind);
 		V("Aim.Backtrack.MaxTime", C.Aim.Backtrack.MaxTime);
-		V("Aim.Backtrack.Fov", C.Aim.Backtrack.Fov);
 		V("Aim.Backtrack.Draw", C.Aim.Backtrack.Draw);
 		V("Aim.Backtrack.Color", C.Aim.Backtrack.Color);
 
@@ -38,7 +37,6 @@ namespace
 		V("Aim.Rage.Bind", C.Aim.Rage.Bind);
 		V("Aim.Rage.Silent", C.Aim.Rage.Silent);
 		V("Aim.Rage.AutoFire", C.Aim.Rage.AutoFire);
-		V("Aim.Rage.Fov", C.Aim.Rage.Fov);
 		V("Aim.Rage.Head", C.Aim.Rage.Head);
 		V("Aim.Rage.Chest", C.Aim.Rage.Chest);
 		V("Aim.Rage.Stomach", C.Aim.Rage.Stomach);
@@ -63,6 +61,8 @@ namespace
 		V("Aim.Rage.PointColor", C.Aim.Rage.PointColor);
 		V("Aim.Rage.AutoStop", C.Aim.Rage.AutoStop);
 		V("Aim.Rage.AutoStopMode", C.Aim.Rage.AutoStopMode);
+		V("Aim.Rage.SlowWalkSpeed", C.Aim.Rage.SlowWalkSpeed);
+		V("Aim.Rage.AirAutoStop", C.Aim.Rage.AirAutoStop);
 		V("Aim.Rage.AutoScope", C.Aim.Rage.AutoScope);
 		V("Aim.Rage.Target", C.Aim.Rage.Target);
 
@@ -76,6 +76,8 @@ namespace
 		V("AntiAim.Yaw", C.AntiAim.Yaw);
 		V("AntiAim.YawOffset", C.AntiAim.YawOffset);
 		V("AntiAim.JitterRange", C.AntiAim.JitterRange);
+		V("AntiAim.JitterPattern", C.AntiAim.JitterPattern);
+		V("AntiAim.JitterInterval", C.AntiAim.JitterInterval);
 		V("AntiAim.SpinSpeed", C.AntiAim.SpinSpeed);
 
 		V("FakeLag.Enabled", C.FakeLag.Enabled);
@@ -132,6 +134,11 @@ namespace
 		V("ESP.Bomb.Timer", C.ESP.Bomb.Timer);
 		V("ESP.Bomb.Damage", C.ESP.Bomb.Damage);
 		V("ESP.Bomb.Color", C.ESP.Bomb.Color);
+		V("ESP.DroppedGear.Enabled", C.ESP.DroppedGear.Enabled);
+		V("ESP.DroppedGear.Bind", C.ESP.DroppedGear.Bind);
+		V("ESP.DroppedGear.Range", C.ESP.DroppedGear.Range);
+		V("ESP.DroppedGear.LabelLimit", C.ESP.DroppedGear.LabelLimit);
+		V("ESP.DroppedGear.Color", C.ESP.DroppedGear.Color);
 
 		V("FovChanger.Enabled", C.FovChanger.Enabled);
 		V("FovChanger.Bind", C.FovChanger.Bind);
@@ -164,6 +171,13 @@ namespace
 		Layer("Chams.Overlay", C.Chams.Overlay);
 
 		V("Misc.KillHealthShotEffect", C.Misc.KillHealthShotEffect);
+		V("Misc.Sounds", C.Misc.Sounds);
+		V("Misc.WorldHitMarker", C.Misc.WorldHitMarker);
+		V("Misc.ScreenHitMarker", C.Misc.ScreenHitMarker);
+		V("Misc.HitSound", C.Misc.HitSound);
+		V("Misc.KillSound", C.Misc.KillSound);
+		V("Misc.HitSoundChoice", C.Misc.HitSoundChoice);
+		V("Misc.KillSoundChoice", C.Misc.KillSoundChoice);
 		V("Misc.AutoDefuse", C.Misc.AutoDefuse);
 		V("Misc.AutoDefuseBind", C.Misc.AutoDefuseBind);
 		V("Misc.DefuseOnlyInTime", C.Misc.DefuseOnlyInTime);
@@ -179,6 +193,7 @@ namespace
 		V("Misc.BuySmoke", C.Misc.BuySmoke);
 		V("Misc.BuyFlash", C.Misc.BuyFlash);
 		V("Misc.BulletTracersBind", C.Misc.BulletTracersBind);
+		V("Misc.TracerHitsOnly", C.Misc.TracerHitsOnly);
 		V("Misc.TracerColor", C.Misc.TracerColor);
 
 		V("Removals.Flash", C.Removals.Flash);
@@ -200,9 +215,18 @@ namespace
 		V("World.TintColor", C.World.TintColor);
 		V("World.Sky", C.World.Sky);
 		V("World.SkyColor", C.World.SkyColor);
+		V("World.TintReplacementSkybox", C.World.TintReplacementSkybox);
+		V("World.SkyboxName", C.World.SkyboxName);
 		V("World.Props", C.World.Props);
 		V("World.PropAlpha", C.World.PropAlpha);
 		V("World.WallAlpha", C.World.WallAlpha);
+		V("Weather.Enabled", C.Weather.Enabled);
+		V("Weather.Bind", C.Weather.Bind);
+		V("Weather.Type", C.Weather.Type);
+		V("Weather.Density", C.Weather.Density);
+		V("Weather.LightningFrequency", C.Weather.LightningFrequency);
+		V("Weather.LightningOnKill", C.Weather.LightningOnKill);
+		V("Weather.Volume", C.Weather.Volume);
 
 		V("Skins.Enabled", C.Skins.Enabled);
 		V("Skins.AllFinishes", C.Skins.AllFinishes);
@@ -258,6 +282,7 @@ namespace
 
 	std::string ToText(bool Value) { return Value ? "true" : "false"; }
 	std::string ToText(int Value) { return std::to_string(Value); }
+	const std::string& ToText(const std::string& Value) { return Value; }
 
 	std::string ToText(float Value)
 	{
@@ -322,6 +347,11 @@ namespace
 	void FromText(const std::string& Text, int& Out)
 	{
 		try { Out = std::stoi(Text); } catch (...) {}
+	}
+
+	void FromText(const std::string& Text, std::string& Out)
+	{
+		Out = Text;
 	}
 
 	void FromText(const std::string& Text, float& Out)
@@ -435,6 +465,10 @@ bool ConfigFile::Load(const std::string& Name)
 		Values[Trim(Line.substr(0, Equals))] = Trim(Line.substr(Equals + 1));
 	}
 
+	// Profiles saved before these features use the map's sky and hide dropped gear.
+	GetConfig()->World.SkyboxName.clear();
+	GetConfig()->World.TintReplacementSkybox = false;
+	if (!Values.contains("ESP.DroppedGear.Enabled")) GetConfig()->ESP.DroppedGear = {};
 	VisitAll(*GetConfig(), [&](const std::string& Key, auto& Value)
 	{
 		if (auto It = Values.find(Key); It != Values.end())
@@ -457,6 +491,23 @@ bool ConfigFile::Load(const std::string& Name)
 				}
 		}
 	});
+	if (Values.contains("AntiAim.JitterRange") && !Values.contains("AntiAim.JitterPattern")
+		&& !Values.contains("AntiAim.JitterInterval"))
+	{
+		// Older configs alternated between the two extremes every command.
+		GetConfig()->AntiAim.JitterPattern = 0;
+		GetConfig()->AntiAim.JitterInterval = 1;
+	}
+	// Older configs saved the individual sound toggles without a master switch.
+	const bool HasHitSound = Values.contains("Misc.HitSound");
+	const bool HasKillSound = Values.contains("Misc.KillSound");
+	if (!Values.contains("Misc.Sounds") && (HasHitSound || HasKillSound))
+	{
+		auto& Settings = GetConfig()->Misc;
+		Settings.HitSound = HasHitSound && Settings.HitSound;
+		Settings.KillSound = HasKillSound && Settings.KillSound;
+		Settings.Sounds = Settings.HitSound || Settings.KillSound;
+	}
 	Keybinds::Load(Values);
 
 	return true;

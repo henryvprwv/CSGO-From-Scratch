@@ -36,6 +36,8 @@ bool CheatManager::OnInit()
 
 	if (!GetInterfaces()->Setup()) return false;
 	std::cout << "[Interfaces] Success\n";
+	if (!GetInterfaces()->Surface->SetupFont()) return false;
+	std::cout << "[Surface] Success\n";
 	GetNetVars()->Setup();
 	std::cout << "[NetVars] Dumped " << std::dec << GetNetVars()->Data.size() << " NetVars\n";
 	if (!GetHookManager()->OnInit()) return false;

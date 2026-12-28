@@ -122,7 +122,7 @@ void Misc::RevealRadar()
 	for (int i = 1; i < 64; i++)
 	{
 		auto Entity = GetInterfaces()->EntityList->GetClientEntity(i);
-		if (!Entity) continue; // i dont think any more checks are needed it just set spotted if its not happy
+		if (!Entity) continue; // i dont think any more checks are needed it just doesnt set spotted if its not happy
 
 		Entity->IsSpotted() = true;
 	}

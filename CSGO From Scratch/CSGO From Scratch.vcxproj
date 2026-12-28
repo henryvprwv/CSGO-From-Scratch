@@ -172,7 +172,6 @@
     <ClCompile Include="Source\Cheat\Core\Cheat Manager\Cheat Manager.cpp" />
     <ClCompile Include="Source\Cheat\Core\Hooks\HookManager.cpp" />
     <ClCompile Include="Source\Cheat\Core\Hooks\Hooks\CreateMove.cpp" />
-    <ClCompile Include="Source\Cheat\Core\Hooks\Hooks\InThirdPerson.cpp" />
     <ClCompile Include="Source\Cheat\Core\Hooks\Hooks\OverrideView.cpp" />
     <ClCompile Include="Source\Cheat\Core\Hooks\Hooks\PaintTraverse.cpp" />
     <ClCompile Include="Source\Cheat\Core\Interfaces\Interfaces.cpp" />
@@ -182,6 +181,7 @@
     <ClCompile Include="Source\Cheat\Features\Movement\Movement.cpp" />
     <ClCompile Include="Source\Cheat\Features\Visuals\Visuals.cpp" />
     <ClCompile Include="Source\Cheat\Other\Events\Events.cpp" />
+    <ClCompile Include="Source\Cheat\Other\Keybinds\KeybindManager.cpp" />
     <ClCompile Include="Source\Cheat\Utility\Memory\Memory.cpp" />
     <ClCompile Include="Source\Cheat\Volvo\Classes\CEntity.cpp" />
     <ClCompile Include="Source\Cheat\Volvo\Interfaces\IEngineTrace.cpp" />
@@ -198,7 +198,6 @@
     <ClInclude Include="Source\Cheat\Core\Cheat Manager\Cheat Manager.h" />
     <ClInclude Include="Source\Cheat\Core\Hooks\HookManager.h" />
     <ClInclude Include="Source\Cheat\Core\Hooks\Hooks\CreateMove.h" />
-    <ClInclude Include="Source\Cheat\Core\Hooks\Hooks\InThirdPerson.h" />
     <ClInclude Include="Source\Cheat\Core\Hooks\Hooks\OverrideView.h" />
     <ClInclude Include="Source\Cheat\Core\Hooks\Hooks\PaintTraverse.h" />
     <ClInclude Include="Source\Cheat\Core\Interfaces\Interfaces.h" />
@@ -207,7 +206,9 @@
     <ClInclude Include="Source\Cheat\Features\Misc\Misc.h" />
     <ClInclude Include="Source\Cheat\Features\Movement\Movement.h" />
     <ClInclude Include="Source\Cheat\Features\Visuals\Visuals.h" />
+    <ClInclude Include="Source\Cheat\Other\Config\Config.h" />
     <ClInclude Include="Source\Cheat\Other\Events\Events.h" />
+    <ClInclude Include="Source\Cheat\Other\Keybinds\KeybindManager.h" />
     <ClInclude Include="Source\Cheat\Utility\Memory\FNV.h" />
     <ClInclude Include="Source\Cheat\Utility\Memory\Memory.h" />
     <ClInclude Include="Source\Cheat\Volvo\Classes\CClientClass.h" />
@@ -227,6 +228,7 @@
     <ClInclude Include="Source\Cheat\Volvo\Interfaces\IEngineTrace.h" />
     <ClInclude Include="Source\Cheat\Volvo\Interfaces\IEngineVGui.h" />
     <ClInclude Include="Source\Cheat\Volvo\Interfaces\IGameEvent.h" />
+    <ClInclude Include="Source\Cheat\Volvo\Interfaces\IInput.h" />
     <ClInclude Include="Source\Cheat\Volvo\Interfaces\IPanel.h" />
     <ClInclude Include="Source\Cheat\Volvo\Interfaces\ISurface.h" />
     <ClInclude Include="Source\Cheat\Volvo\Interfaces\IVDebugOverlay.h" />

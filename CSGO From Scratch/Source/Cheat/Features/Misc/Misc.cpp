@@ -4,6 +4,8 @@
 
 #include <Core/Interfaces/Interfaces.h>
 #include <Volvo/Classes/CViewSetup.h>
+#include <Volvo/Classes/CUserCmd.h>
+#include <Other/Config/Config.h>
 
 Misc* GetMisc()
 {
@@ -22,6 +24,17 @@ void Misc::OnFireGameEvent(IGameEvent* Event)
 void Misc::OnOverrideView(CViewSetup* ViewSetup)
 {
 	this->ThirdPerson(ViewSetup);
+	this->HideRecoil(ViewSetup);
+}
+
+void Misc::OnPaintTraverse()
+{
+	this->DrawBulletTracers();
+}
+
+void Misc::OnCreateMove(CUserCmd* Cmd)
+{
+	this->RevealRadar();
 }
 
 void Misc::HealthShotHitmarker(IGameEvent* Event)
@@ -65,10 +78,10 @@ void Misc::DrawBulletTracers()
 	for (auto Impact : VecBulletTracers)
 	{
 		Vector EyeScreenPos;
-		GetInterfaces()->DebugOverlay->ScreenPosition(Impact.EyePos, EyeScreenPos);
+		if (GetInterfaces()->DebugOverlay->ScreenPosition(Impact.EyePos, EyeScreenPos)) continue;
 
 		Vector ImpactScreenPos;
-		GetInterfaces()->DebugOverlay->ScreenPosition(Impact.ImpactPos, ImpactScreenPos);
+		if (GetInterfaces()->DebugOverlay->ScreenPosition(Impact.ImpactPos, ImpactScreenPos)) continue;
 
 		GetInterfaces()->Surface->DrawSetColor(255, 255, 255, 255);
 
@@ -78,21 +91,44 @@ void Misc::DrawBulletTracers()
 
 void Misc::ThirdPerson(CViewSetup* ViewSetup)
 {
-	auto pLocal = CEntity::GetLocalPlayer();
+	if (Config::Misc::ThirdpersonEnabled)
+	{
+		GetInterfaces()->Input->CAM_ToThirdPerson();
 
-	Vector Forward;
-	Vector::AngleVectors(ViewSetup->angles, &Forward);
+		auto pLocal = CEntity::GetLocalPlayer();
 
-	Vector EndPos = ViewSetup->origin - Forward * 100;
+		Vector Forward;
+		Vector::AngleVectors(ViewSetup->angles, &Forward);
+		
+		Vector EndPos = pLocal->GetEyePosition() - Forward * GetInterfaces()->ConVar->FindVar("cam_idealdist")->GetInt();
+		
+		Ray TraceRay;
+		TraceRay.Init(pLocal->GetEyePosition(), EndPos);
+		CTraceFilter Filter{ pLocal };
+		CGameTrace Trace;
+		
+		GetInterfaces()->Trace->TraceRay(TraceRay, MASK_VISIBLE, &Filter, &Trace);
+		
+		EndPos = Trace.EndPos;
+		
+		ViewSetup->origin = EndPos;
+	}
+	else
+		GetInterfaces()->Input->CAM_ToFirstPerson();
+}
 
-	Ray TraceRay;
-	TraceRay.Init(pLocal->GetEyePosition(), EndPos);
-	CTraceFilter Filter{ pLocal };
-	CGameTrace Trace;
+void Misc::RevealRadar()
+{
+	for (int i = 1; i < 64; i++)
+	{
+		auto Entity = GetInterfaces()->EntityList->GetClientEntity(i);
+		if (!Entity) continue; // i dont think any more checks are needed it just set spotted if its not happy
 
-	GetInterfaces()->Trace->TraceRay(TraceRay, MASK_VISIBLE, &Filter, &Trace);
+		Entity->IsSpotted() = true;
+	}
+}
 
-	EndPos = Trace.EndPos;
-
-	ViewSetup->origin = EndPos;
+void Misc::HideRecoil(CViewSetup* ViewSetup)
+{
+	ViewSetup->angles = ViewSetup->angles - CEntity::GetLocalPlayer()->GetAimPunch() / 2;
 }

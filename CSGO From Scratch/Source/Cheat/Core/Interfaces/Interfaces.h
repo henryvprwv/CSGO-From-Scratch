@@ -12,6 +12,7 @@
 #include <Volvo/Interfaces/ICvar.h>
 #include <Volvo/Interfaces/IGameEvent.h>
 #include <Volvo/Interfaces/CGlobalVarsBase.h>
+#include <Volvo/Interfaces/IInput.h>
 
 class Interfaces
 {
@@ -30,6 +31,7 @@ public:
 	ICvar* ConVar = nullptr;
 	IGameEventManager2* EventManager = nullptr;
 	CGlobalVarsBase* GlobalVars = nullptr;
+	IInput* Input = nullptr;
 };
 
 Interfaces* GetInterfaces();

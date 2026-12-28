@@ -78,7 +78,7 @@
     <ClCompile Include="Source\Cheat\Core\Hooks\Hooks\OverrideView.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Cheat\Core\Hooks\Hooks\InThirdPerson.cpp">
+    <ClCompile Include="Source\Cheat\Other\Keybinds\KeybindManager.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
@@ -212,7 +212,13 @@
     <ClInclude Include="Source\Cheat\Volvo\Classes\CViewSetup.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Cheat\Core\Hooks\Hooks\InThirdPerson.h">
+    <ClInclude Include="Source\Cheat\Other\Config\Config.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Cheat\Volvo\Interfaces\IInput.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Cheat\Other\Keybinds\KeybindManager.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

@@ -4,7 +4,6 @@
 
 void __stdcall OverrideViewHook(CViewSetup* ViewSetup)
 {
+	OverrideViewOriginal(GetInterfaces()->ClientModeS, ViewSetup);
 	GetCheatManager()->OnOverrideView(ViewSetup);
-
-	return OverrideViewOriginal(GetInterfaces()->ClientModeS, ViewSetup);
 }

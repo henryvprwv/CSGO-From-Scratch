@@ -15,6 +15,7 @@
 #include <Features/Aim/Aim.h>
 #include <Features/Visuals/Visuals.h>
 #include <Features/Misc/Misc.h>
+#include <Other/Keybinds/KeybindManager.h>
 
 CheatManager* GetCheatManager()
 {
@@ -64,6 +65,8 @@ void CheatManager::OnCreateMove(CUserCmd* Cmd)
 	{
 		GetMovement()->OnCreateMove(Cmd);
 		GetAim()->OnCreateMove(Cmd);
+		GetMisc()->OnCreateMove(Cmd);
+		GetKeybindManager()->OnCreateMove();
 	}
 }
 
@@ -72,7 +75,7 @@ void CheatManager::OnPaintTraverse(int VGUIPannel)
 	if (VGUIPannel == GetInterfaces()->EngineVGUI->GetPanel(PANEL_TOOLS))
 	{
 		GetVisuals()->OnPaintTraverse();
-		GetMisc()->DrawBulletTracers();
+		GetMisc()->OnPaintTraverse();
 	}
 }
 

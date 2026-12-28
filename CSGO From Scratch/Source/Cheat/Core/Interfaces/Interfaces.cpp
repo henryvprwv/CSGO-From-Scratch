@@ -106,5 +106,17 @@ bool Interfaces::Setup()
 	.text:10260749 A1 E0 F8 DA 10                                                  mov     eax, off_10DAF8E0 // 10 bytes are infront of our 4 byte pointer this time
 	*/
 
+	Input = *reinterpret_cast<IInput**>((*reinterpret_cast<uintptr_t**>(Client))[16] + 1);
+	if (!Input) return false;
+
+	/*
+	https://github.com/ValveSoftware/source-sdk-2013/blob/20709ee115380dea9bdab5da70243262d25ae1dd/src/game/client/cdll_client_int.cpp#L1377-L1380
+	.text:10260A60                IN_ActivateMouse proc near              ; DATA XREF: .rdata:10BBF964↓o
+	.text:10260A60 A1 B0 27 26 15                 mov     eax, dword_152627B0
+	.text:10260A65 B9 B0 27 26 15                 mov     ecx, offset dword_152627B0
+	.text:10260A6A FF 60 5C                       jmp     dword ptr [eax+5Ch]
+	.text:10260A6A                IN_ActivateMouse endp
+	*/
+
 	return true;
 }

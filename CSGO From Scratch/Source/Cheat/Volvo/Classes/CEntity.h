@@ -6,6 +6,12 @@
 #include <Volvo/Classes/Vector.h>
 #include <Volvo/Classes/Matrix.h>
 
+// i keep forgetting:
+// 0x00	IClientUnknown 
+// 0x04	IClientRenderable 
+// 0x08	IClientNetworkable 
+// 0x0C	IClientThinkable
+
 class CEntity
 {
 public:
@@ -15,6 +21,8 @@ public:
 	NETVAR(GetVelocity, "CCSPlayer->m_vecVelocity[0]", Vector);
 	NETVAR(HealthShotExpTime, "CCSPlayer->m_flHealthShotBoostExpirationTime", float);
 	NETVAR(IsScoped, "CCSPlayer->m_bIsScoped", bool);
+	NETVAR(GetTeam, "CBaseEntity->m_iTeamNum", int);
+	NETVAR(IsSpotted, "CBaseEntity->m_bSpotted", bool);
 
 	// weapon stuff:
 	NETVAR(GetClip, "CBaseCombatWeapon->m_iClip1", int)
@@ -27,6 +35,11 @@ public:
 	constexpr bool SetupBones(matrix3x4_t* Out, std::int32_t Max, float CurrentTime) noexcept
 	{
 		return GetMemory()->Call<bool>(this + 0x4, 13, Out, Max, 0x000FFF00, CurrentTime);
+	}
+
+    bool IsDormant()
+	{
+		return GetMemory()->Call<bool>(this + 0x8, 9);
 	}
 
 	constexpr std::int32_t GetIndex() noexcept

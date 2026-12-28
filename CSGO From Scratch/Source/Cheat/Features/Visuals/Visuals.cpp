@@ -25,7 +25,7 @@ void Visuals::ESP()
 	for (int i = 1; i < 64; i++)
 	{
 		auto Entity = GetInterfaces()->EntityList->GetClientEntity(i);
-		if (!Entity || !Entity->IsAlive() || Entity == pLocal) continue;
+		if (!Entity || !Entity->IsAlive() || Entity == pLocal || Entity->GetTeam() == pLocal->GetTeam() || Entity->IsDormant()) continue;
 
 		auto EntityFeetPos = Entity->GetAbsOrigin();
 

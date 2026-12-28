@@ -6,7 +6,6 @@
 #include "Hooks/CreateMove.h"
 #include "Hooks/PaintTraverse.h"
 #include "Hooks/OverrideView.h"
-#include "Hooks/InThirdPerson.h"
 #include <iostream>
 
 HookManager* GetHookManager()
@@ -21,7 +20,6 @@ bool HookManager::OnInit()
         {"CreateMove", GetMemory()->Get(GetInterfaces()->ClientModeS, 24), reinterpret_cast<void*>(&CreateMoveHook), reinterpret_cast<void**>(&CreateMoveOriginal)},
         {"OverrideView", GetMemory()->Get(GetInterfaces()->ClientModeS, 18), reinterpret_cast<void*>(&OverrideViewHook), reinterpret_cast<void**>(&OverrideViewOriginal)},
         {"PaintTraverse", GetMemory()->Get(GetInterfaces()->Panel, 41), reinterpret_cast<void*>(&PaintTraverseHook), reinterpret_cast<void**>(&PaintTraverseOriginal)},
-        {"InThirdPerson", reinterpret_cast<void*>(GetMemory()->FindPattern("client.dll", "55 8B EC 8B 45 ? 83 F8 ? 75 ? 80 B9 ? ? ? ? ? 75 ? 80 B9")), reinterpret_cast<void*>(&InThidPersonHook), reinterpret_cast<void**>(&InThidPersonOriginal)}
     };
 
     for (auto& Hook : Hooks)

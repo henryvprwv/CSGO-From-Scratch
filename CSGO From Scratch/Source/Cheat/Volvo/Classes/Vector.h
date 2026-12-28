@@ -35,6 +35,11 @@ struct Vector
         return { X / Other.X, Y / Other.Y, Z / Other.Z };
     }
 
+    Vector operator / (const float Value) const
+    {
+        return { X / Value, Y / Value, Z / Value };
+    }
+
     void Clamp()
     {
         while (X > 180.0f)  X -= 360.0f;

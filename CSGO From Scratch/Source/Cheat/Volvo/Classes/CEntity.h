@@ -76,6 +76,15 @@ public:
 		 return sqrt(GetVelocity().LengthSqr());
 	 }
 
+	 int GetBone(const char* Name)
+	 {
+		 using LookupBoneFn = int(__thiscall*)(CEntity*, const char*);
+
+		 static const auto LookupBone = reinterpret_cast<LookupBoneFn>(GetMemory()->FindPattern("client.dll","55 8B EC 53 56 8B F1 57 83 BE ? ? ? ? ? 75"));
+
+		 return LookupBone(this, Name);
+	 }
+
 	 // weapon stuff:
 
 	 CEntity* GetActiveWeapon() noexcept

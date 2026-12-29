@@ -70,8 +70,9 @@ public:
 		DrawSetTextColor(Clr.R, Clr.G, Clr.B, Clr.A);
 	}
 
-	void DrawPrintText(Vector Pos, std::wstring Text)
+	void DrawPrintText(Vector Pos, std::wstring Text, Color Clr = Color::White)
 	{
+		DrawSetTextColor(Clr);
 		GetMemory()->Call<void>(this, 23, Font);
 		GetMemory()->Call<void>(this, 26, (int)Pos.X, (int)Pos.Y); //DrawSetTextPos
 		GetMemory()->Call<void>(this, 28, Text.c_str(), (int)Text.length(), 0);

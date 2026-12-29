@@ -221,5 +221,11 @@
     <ClInclude Include="Source\Cheat\Other\Keybinds\KeybindManager.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Cheat\Volvo\Interfaces\IViewRenderBeams.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Cheat\Volvo\Classes\TempEntity.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>

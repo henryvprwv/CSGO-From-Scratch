@@ -44,7 +44,7 @@ void Aim::TriggerBot(CUserCmd* Cmd)
 	if (!pLocal->GetActiveWeapon()->GetClip()) return;
 
 	Vector Forward;
-	Vector::AngleVectors(Cmd->ViewAngles + pLocal->GetAimPunch(), &Forward, nullptr, nullptr);
+	Vector::AngleVectors(Cmd->ViewAngles + pLocal->GetAimPunch(), &Forward);
 	Vector End = EyePos + Forward * 5000.f;
 
 	Ray TraceRay;

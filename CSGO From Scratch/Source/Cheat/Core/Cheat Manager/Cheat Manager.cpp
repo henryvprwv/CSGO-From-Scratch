@@ -50,6 +50,7 @@ bool CheatManager::OnInit()
 
 void CheatManager::OnShutdown()
 {
+	GetInterfaces()->Input->CAM_ToFirstPerson();
 	GetHookManager()->OnShutdown();
 	GetEvents()->OnShutdown();
 
@@ -77,7 +78,6 @@ void CheatManager::OnPaintTraverse(int VGUIPannel)
 	if (VGUIPannel == GetInterfaces()->EngineVGUI->GetPanel(PANEL_TOOLS))
 	{
 		GetVisuals()->OnPaintTraverse();
-		GetMisc()->OnPaintTraverse();
 	}
 }
 

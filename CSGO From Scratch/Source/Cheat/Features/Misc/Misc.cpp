@@ -27,11 +27,6 @@ void Misc::OnOverrideView(CViewSetup* ViewSetup)
 	this->HideRecoil(ViewSetup);
 }
 
-void Misc::OnPaintTraverse()
-{
-	this->DrawBulletTracers();
-}
-
 void Misc::OnCreateMove(CUserCmd* Cmd)
 {
 	this->RevealRadar();
@@ -55,37 +50,37 @@ void Misc::BulletTracers(IGameEvent* Event)
 		ImpactPos.X = Event->GetFloat("x");
 		ImpactPos.Y = Event->GetFloat("y");
 		ImpactPos.Z = Event->GetFloat("z");
-		ImpactTime = GetInterfaces()->GlobalVars->CurrentTime;
 		EyePos = CEntity::GetLocalPlayer()->GetEyePosition();
 	}
 
 	if (!strcmp(Event->GetName(), "player_death"))
 	{
 		if (GetInterfaces()->Engine->GetPlayerForUserID(Event->GetInt("attacker")) != GetInterfaces()->Engine->GetLocalPlayer()) return;
-		VecBulletTracers.push_back({ ImpactPos, EyePos, ImpactTime });
-	}
+		BeamInfo_t info;
 
-}
+		info.m_vecStart = EyePos;
+		info.m_vecEnd = ImpactPos;
 
-void Misc::DrawBulletTracers()
-{
-	if (VecBulletTracers.empty()) return;
+		info.m_pszModelName = "sprites/physbeam.vmt";
+		info.m_nModelIndex = -1;
+		info.m_bRenderable = true;
 
-	float CurrentTime = GetInterfaces()->GlobalVars->CurrentTime;
+		info.m_flHaloScale = 0.f;
+		info.m_flLife = 1.f;
+		info.m_flWidth = 2.f;
+		info.m_flEndWidth = 0.1f;
+		info.m_flFadeLength = 0.f;
+		info.m_flAmplitude = 0.f;
+		info.m_flBrightness = 255.f;
+		info.m_flSpeed = -5.f;
+		info.m_nStartFrame = 0;
+		info.m_flFrameRate = 0.f;
+		info.m_flRed = 255.f;
+		info.m_flGreen = 255.f;
+		info.m_flBlue = 255.f;
 
-	std::erase_if(VecBulletTracers, [CurrentTime](const auto& Impact) {return Impact.ImpactTime + 2.f < CurrentTime;});
-
-	for (auto Impact : VecBulletTracers)
-	{
-		Vector EyeScreenPos;
-		if (GetInterfaces()->DebugOverlay->ScreenPosition(Impact.EyePos, EyeScreenPos)) continue;
-
-		Vector ImpactScreenPos;
-		if (GetInterfaces()->DebugOverlay->ScreenPosition(Impact.ImpactPos, ImpactScreenPos)) continue;
-
-		GetInterfaces()->Surface->DrawSetColor(255, 255, 255, 255);
-
-		GetInterfaces()->Surface->DrawLine(EyeScreenPos.X, EyeScreenPos.Y, ImpactScreenPos.X, ImpactScreenPos.Y);
+		if (Beam_t* beam = GetInterfaces()->Beams->CreateBeamPoints(info))
+			GetInterfaces()->Beams->DrawBeam(beam);
 	}
 }
 

@@ -13,6 +13,7 @@
 #include <Volvo/Interfaces/IGameEvent.h>
 #include <Volvo/Interfaces/CGlobalVarsBase.h>
 #include <Volvo/Interfaces/IInput.h>
+#include <Volvo/Interfaces/IViewRenderBeams.h>
 
 class Interfaces
 {
@@ -32,6 +33,7 @@ public:
 	IGameEventManager2* EventManager = nullptr;
 	CGlobalVarsBase* GlobalVars = nullptr;
 	IInput* Input = nullptr;
+	IViewRenderBeams* Beams = nullptr;
 };
 
 Interfaces* GetInterfaces();

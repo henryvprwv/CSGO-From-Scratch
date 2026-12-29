@@ -9,6 +9,12 @@ Interfaces* GetInterfaces()
 	return &GInterfaces;
 }
 
+template <typename T>
+void PrintSuccess(const char* InterfaceName, T Address)
+{
+	std::cout << "[Interfaces] " << InterfaceName << " Success @ " << std::hex << Address << "\n";
+}
+
 //https://github.com/ValveSoftware/source-sdk-2013/blob/e1f1fd42271805072f052051c26c21caa2c87b04/src/public/tier1/interface.h#L62-L68
 
 template <typename T>
@@ -61,6 +67,8 @@ bool Interfaces::Setup()
 	ClientModeS = **reinterpret_cast<ClientModeShared***>((*reinterpret_cast<unsigned int**>(Client))[10] + 5);
 	if (!ClientModeS) return false;
 
+	PrintSuccess<ClientModeShared*>("ClientModeS", ClientModeS);
+
 	Engine = GetInterface<IVEngineClient>("VEngineClient014", "engine.dll");
 	if (!Engine) return false;
 
@@ -88,6 +96,8 @@ bool Interfaces::Setup()
 	GlobalVars = **reinterpret_cast<CGlobalVarsBase***>((*reinterpret_cast<uintptr_t**>(Client))[11] + 10);
 	if (!GlobalVars) return false;
 
+	PrintSuccess<CGlobalVarsBase*>("GlobalVars", GlobalVars);
+
 	/*
 	https://github.com/ValveSoftware/source-sdk-2013/blob/e1f1fd42271805072f052051c26c21caa2c87b04/src/game/client/cdll_client_int.cpp#L628
 	https://github.com/ValveSoftware/source-sdk-2013/blob/e1f1fd42271805072f052051c26c21caa2c87b04/src/game/client/cdll_client_int.cpp#L1294-L1296
@@ -109,6 +119,8 @@ bool Interfaces::Setup()
 	Input = *reinterpret_cast<IInput**>((*reinterpret_cast<uintptr_t**>(Client))[16] + 1);
 	if (!Input) return false;
 
+	PrintSuccess<IInput*>("Input", Input);
+
 	/*
 	https://github.com/ValveSoftware/source-sdk-2013/blob/20709ee115380dea9bdab5da70243262d25ae1dd/src/game/client/cdll_client_int.cpp#L1377-L1380
 	.text:10260A60                IN_ActivateMouse proc near              ; DATA XREF: .rdata:10BBF964↓o
@@ -118,5 +130,38 @@ bool Interfaces::Setup()
 	.text:10260A6A                IN_ActivateMouse endp
 	*/
 
+	Beams = *reinterpret_cast<IViewRenderBeams**>((*reinterpret_cast<uintptr_t**>(Client))[7] + 0x14F);
+
+	PrintSuccess<IViewRenderBeams*>("Beams", Beams);
+
+	/*
+	https://github.com/ValveSoftware/source-sdk-2013/blob/93cc9fd08e7fcf31c91429bedf205f4d369eadea/src/game/client/cdll_client_int.cpp#L1756
+
+	.text:102618F0                   LevelShutdown   proc near               ; DATA XREF: .rdata:10BBF940↓o
+	.text:102618F0
+	.text:102618F0                   var_30          = dword ptr -30h
+	.text:102618F0                   var_2C          = byte ptr -2Ch
+	.text:102618F0
+	.text:102618F0 55                                push    ebp
+
+	-> 102618F0 start of LevelShutdown
+
+	.text:10261A2E                   loc_10261A2E:                           ; CODE XREF: LevelShutdown+12F↑j
+	.text:10261A2E E8 2D 12 09 00                    call    sub_102F2C60
+	.text:10261A33 8B 0D 50 49 34 15                 mov     ecx, dword_15344950
+	.text:10261A39 8B 01                             mov     eax, [ecx]
+	.text:10261A3B FF 50 08                          call    dword ptr [eax+8]
+	.text:10261A3E A1 A0 98 DF 10                    mov     eax, off_10DF98A0 -> is beams
+	
+	.data:10DF98A0 FC FE BE 10    off_10DF98A0     dd offset ??_7CViewRenderBeams@@6B@ 
+
+	dd -> 4 bytes -> we need to add 1 to 10261A3E to skip A1
+	10261A3E + 1 = 10261A3F
+
+	now calculate the offset from LevelShutdown like so: 10261A3F - 102618F0 = 14F
+	
+	------>>>>>> 0x14F is the offset
+	holy this this is complicated (probably cuz i chose the worst way to get the addr of beams xd)
+	*/
 	return true;
 }

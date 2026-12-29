@@ -2,6 +2,7 @@
 
 #include <Volvo/Classes/CEntity.h>
 #include <Core/Interfaces/Interfaces.h>
+#include <span>
 
 Visuals* GetVisuals()
 {
@@ -14,7 +15,10 @@ void Visuals::OnPaintTraverse()
 	this->ESP();
 }
 
-std::pair <int, int> BoneConnections[] 
+// FIXME all fucking agents have different bones 
+// kill me
+
+std::pair <int, int> BoneConnectionsCT[] 
 {
 	{ 8, 7 }, // neck
 	{ 7, 41 }, // right arm		
@@ -31,6 +35,25 @@ std::pair <int, int> BoneConnections[]
 	{ 0, 75 }, // left leg
 	{ 75, 71 },
 	{ 71, 72 },
+};
+
+std::pair <int, int> BoneConnectionsT[]
+{
+	{ 8, 7 }, // neck
+	{ 7, 38 }, // right arm
+	{ 38, 39 },
+	{ 39, 40 },
+	{ 7, 10 }, // left arm
+	{ 10, 11 },
+	{ 11, 12 },
+	{ 7, 5 }, // spine
+	{ 5, 0 },
+	{ 0, 77 }, // right leg
+	{ 77, 73 },
+	{ 73, 74 },
+	{ 0, 70 }, // left leg
+	{ 70, 66 },
+	{ 66, 67 }
 };
 
 void Visuals::ESP()
@@ -69,7 +92,6 @@ void Visuals::ESP()
 		float Left = HeadScreenPos.X - BoxHight * 0.3;
 		float Right = HeadScreenPos.X + BoxHight * 0.3;
 
-		GetInterfaces()->Surface->DrawSetColor(Color::White);
 		GetInterfaces()->Surface->DrawOutlinedRect(Left, HeadScreenPos.Y, Right, FeetScreenPos.Y);
 
 		float HealthPerc = Entity->GetHealth() / 100.f;
@@ -81,7 +103,10 @@ void Visuals::ESP()
 		GetInterfaces()->Surface->DrawSetColor(Color::White);
 		GetInterfaces()->Surface->DrawSetTextColor(Color::White);
 
-		for (const auto& [A, B] : BoneConnections) {
+		using Connection = std::pair<int, int>;
+		auto Connections = Entity->GetTeam() == 2 ? std::span<const Connection>{BoneConnectionsT} : std::span<const Connection>{ BoneConnectionsCT };
+
+		for (const auto& [A, B] : Connections) {
 			Vector ScreenPosA;
 			if (GetInterfaces()->DebugOverlay->ScreenPosition(Bones[A].GetOrigin(), ScreenPosA)) continue;
 			Vector ScreenPosB;

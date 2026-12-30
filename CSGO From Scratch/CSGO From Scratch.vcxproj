@@ -171,6 +171,7 @@
     <ClCompile Include="External\MinHook\src\trampoline.c" />
     <ClCompile Include="Source\Cheat\Core\Cheat Manager\Cheat Manager.cpp" />
     <ClCompile Include="Source\Cheat\Core\Hooks\HookManager.cpp" />
+    <ClCompile Include="Source\Cheat\Core\Hooks\Hooks\CalcViewModelView.cpp" />
     <ClCompile Include="Source\Cheat\Core\Hooks\Hooks\CreateMove.cpp" />
     <ClCompile Include="Source\Cheat\Core\Hooks\Hooks\OverrideView.cpp" />
     <ClCompile Include="Source\Cheat\Core\Hooks\Hooks\PaintTraverse.cpp" />
@@ -197,6 +198,7 @@
     <ClInclude Include="External\MinHook\src\trampoline.h" />
     <ClInclude Include="Source\Cheat\Core\Cheat Manager\Cheat Manager.h" />
     <ClInclude Include="Source\Cheat\Core\Hooks\HookManager.h" />
+    <ClInclude Include="Source\Cheat\Core\Hooks\Hooks\CalcViewModelView.h" />
     <ClInclude Include="Source\Cheat\Core\Hooks\Hooks\CreateMove.h" />
     <ClInclude Include="Source\Cheat\Core\Hooks\Hooks\OverrideView.h" />
     <ClInclude Include="Source\Cheat\Core\Hooks\Hooks\PaintTraverse.h" />

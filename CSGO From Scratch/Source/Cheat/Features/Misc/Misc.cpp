@@ -30,6 +30,7 @@ void Misc::OnOverrideView(CViewSetup* ViewSetup)
 void Misc::OnCreateMove(CUserCmd* Cmd)
 {
 	this->RevealRadar();
+	this->AutoPistol(Cmd);
 }
 
 void Misc::HealthShotHitmarker(IGameEvent* Event)
@@ -41,16 +42,19 @@ void Misc::HealthShotHitmarker(IGameEvent* Event)
 void Misc::BulletTracers(IGameEvent* Event)
 {
 	static Vector ImpactPos;
-	static float ImpactTime;
-	static Vector EyePos;
+	static Vector MuzzlePos;
+
+	auto* Local = CEntity::GetLocalPlayer();
 
 	if (!strcmp(Event->GetName(), "bullet_impact"))
 	{
 		if (GetInterfaces()->Engine->GetPlayerForUserID(Event->GetInt("userid")) != GetInterfaces()->Engine->GetLocalPlayer()) return;
+
+		if (!CEntity::GetLocalPlayer()->GetAttachment(MuzzlePos)) return;
+
 		ImpactPos.X = Event->GetFloat("x");
 		ImpactPos.Y = Event->GetFloat("y");
 		ImpactPos.Z = Event->GetFloat("z");
-		EyePos = CEntity::GetLocalPlayer()->GetEyePosition();
 	}
 
 	if (!strcmp(Event->GetName(), "player_death"))
@@ -58,7 +62,7 @@ void Misc::BulletTracers(IGameEvent* Event)
 		if (GetInterfaces()->Engine->GetPlayerForUserID(Event->GetInt("attacker")) != GetInterfaces()->Engine->GetLocalPlayer()) return;
 		BeamInfo_t info;
 
-		info.m_vecStart = EyePos;
+		info.m_vecStart = MuzzlePos;
 		info.m_vecEnd = ImpactPos;
 
 		info.m_pszModelName = "sprites/physbeam.vmt";
@@ -66,7 +70,7 @@ void Misc::BulletTracers(IGameEvent* Event)
 		info.m_bRenderable = true;
 
 		info.m_flHaloScale = 0.f;
-		info.m_flLife = 1.f;
+		info.m_flLife = 2.f;
 		info.m_flWidth = 2.f;
 		info.m_flEndWidth = 0.1f;
 		info.m_flFadeLength = 0.f;
@@ -126,4 +130,15 @@ void Misc::RevealRadar()
 void Misc::HideRecoil(CViewSetup* ViewSetup)
 {
 	ViewSetup->angles = ViewSetup->angles - CEntity::GetLocalPlayer()->GetAimPunch() / 2;
+}
+
+void Misc::AutoPistol(CUserCmd* Cmd)
+{
+	auto pLocal = CEntity::GetLocalPlayer();
+
+	auto CurWeapon = pLocal->GetActiveWeapon();
+
+	if (CurWeapon->GetWeaponType() != WEAPONTYPE_PISTOL || !(Cmd->Buttons & IN_ATTACK)) return;
+
+	if (CurWeapon->NextPrimaryAttackTime() >= GetInterfaces()->GlobalVars->CurrentTime) Cmd->Buttons &= ~IN_ATTACK;
 }

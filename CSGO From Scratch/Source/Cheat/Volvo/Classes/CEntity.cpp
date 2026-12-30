@@ -8,3 +8,16 @@ CEntity* CEntity::GetLocalPlayer() noexcept
 
 	return pLocal;
 }
+
+bool CEntity::GetAttachment(Vector& Origin)
+{
+	const auto ViewModelHandle = this->GetViewModelHandle();
+	auto* ViewModel = GetInterfaces()->EntityList->GetClientEntityFromHandle(ViewModelHandle);
+
+	const auto WeaponHandle = ViewModel->GetOwningWeaponHandle();
+	auto* Weapon = GetInterfaces()->EntityList->GetClientEntityFromHandle(WeaponHandle);
+
+	const int Attachment = Weapon->GetMuzzleAttachmentIndex_1stPerson(ViewModel);
+
+	return ViewModel->GetAttachment(Attachment, Origin);
+}

@@ -2,7 +2,8 @@
 
 #include <Volvo/Classes/CEntity.h>
 #include <Core/Interfaces/Interfaces.h>
-#include <span>
+#include <Volvo/Classes/CClientClass.h>
+#include <format>
 
 Visuals* GetVisuals()
 {
@@ -13,6 +14,7 @@ Visuals* GetVisuals()
 void Visuals::OnPaintTraverse()
 {
 	this->ESP();
+	this->BombInfo();
 }
 
 std::pair <const char*, const char*> BoneConnections[] 
@@ -92,3 +94,75 @@ void Visuals::ESP()
 		}
 	}
 }
+
+void Visuals::BombInfo()
+{
+	static int BombIndex = -1;
+	if (!GetInterfaces()->Engine->IsInGame()) BombIndex = -1;
+
+	CEntity* pLocal = CEntity::GetLocalPlayer();
+
+	if (BombIndex == -1)
+	{
+		for (int i = 64; i < 1028; i++)
+		{
+			CEntity* Entity = GetInterfaces()->EntityList->GetClientEntity(i);
+
+			if (!Entity || Entity->GetClientClass()->ClassID != CClientClass::CPlantedC4) continue;
+
+			CEntity* Bomb = Entity;
+
+			if (!Bomb->IsTicking()) continue;
+
+			Vector Pos = Bomb->GetAbsOrigin();
+			float BlowTime = Bomb->BlowTime();
+			int Site = Bomb->BombSite();
+
+			Vector BombScreenPos;
+			if (GetInterfaces()->DebugOverlay->ScreenPosition(Pos, BombScreenPos)) continue;
+
+			float TimeLeft = BlowTime - GetInterfaces()->GlobalVars->CurrentTime;
+
+			std::wstring TimeLeftStr = std::format(L"{:.1f}", TimeLeft);
+
+			Color TimeClr = Color::White;
+
+			auto* Defuser = GetInterfaces()->EntityList->GetClientEntityFromHandle(Bomb->GetDefuser());
+
+			bool CanDefuse;
+
+			if (Defuser)
+			{
+				CanDefuse = Bomb->DefuseEndTime() <= BlowTime;
+			}
+			else
+			{
+				float DefuseTime = 5.f;
+
+				if (pLocal->GetTeam() == 3 && !pLocal->HasDefuseKit())
+					DefuseTime = 10.f;
+
+				CanDefuse = TimeLeft >= DefuseTime;
+			}
+
+			if (pLocal->GetTeam() == 3) TimeClr = CanDefuse ? Color::Green : Color::Red;
+			else if (pLocal->GetTeam() == 2)  TimeClr = CanDefuse ? Color::Red : Color::Green;
+
+			if (TimeLeft >= 0) GetInterfaces()->Surface->DrawPrintText(BombScreenPos, TimeLeftStr, TimeClr);
+
+			std::wstring SiteStr = L"B";
+			if (Site != 1) SiteStr = L"A";
+
+			GetInterfaces()->Surface->DrawPrintText({ BombScreenPos.X, BombScreenPos.Y + 15, 0 }, SiteStr);
+		}
+	}
+}
+
+
+/*
+	float flBombDamage = 500.0f;
+	if ( g_pMapInfo )
+		flBombDamage = g_pMapInfo->m_flBombRadius;
+	float flBombRadius = flBombDamage * 3.5f;
+	Msg( "Bomb Damage is %.0f, Radius is %.0f\n", flBombDamage, flBombRadius );
+*/

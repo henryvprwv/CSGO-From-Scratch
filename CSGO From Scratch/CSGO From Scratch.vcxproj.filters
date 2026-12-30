@@ -81,6 +81,9 @@
     <ClCompile Include="Source\Cheat\Other\Keybinds\KeybindManager.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Cheat\Core\Hooks\Hooks\CalcViewModelView.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="External\MinHook\Include\MinHook.h">
@@ -225,6 +228,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Source\Cheat\Volvo\Classes\TempEntity.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Cheat\Core\Hooks\Hooks\CalcViewModelView.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

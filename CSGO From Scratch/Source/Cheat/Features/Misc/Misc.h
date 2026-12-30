@@ -19,6 +19,7 @@ private:
 	void ThirdPerson(CViewSetup* ViewSetup);
 	void RevealRadar();
 	void HideRecoil(CViewSetup* ViewSetup);
+	void AutoPistol(CUserCmd* Cmd);
 };
 
 Misc* GetMisc();

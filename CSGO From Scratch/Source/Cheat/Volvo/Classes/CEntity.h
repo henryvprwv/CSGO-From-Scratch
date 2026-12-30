@@ -5,6 +5,7 @@
 #include <Utility/Memory/Memory.h>
 #include <Volvo/Classes/Vector.h>
 #include <Volvo/Classes/Matrix.h>
+#include <Volvo/Classes/CClientClass.h>
 
 // i keep forgetting:
 // 0x00	IClientUnknown 
@@ -23,6 +24,17 @@ public:
 	NETVAR(IsScoped, "CCSPlayer->m_bIsScoped", bool);
 	NETVAR(GetTeam, "CBaseEntity->m_iTeamNum", int);
 	NETVAR(IsSpotted, "CBaseEntity->m_bSpotted", bool);
+	NETVAR(GetViewModelHandle, "CBasePlayer->m_hViewModel[0]", std::uint32_t);
+	NETVAR(GetOwningWeaponHandle, "CBaseViewModel->m_hWeapon", std::uint32_t);
+	NETVAR(IsTicking, "CPlantedC4->m_bBombTicking", bool);
+	NETVAR(BombSite, "CPlantedC4->m_nBombSite", int);
+	NETVAR(DefuseLength, "CPlantedC4->m_flDefuseLength", float);
+	NETVAR(BlowTime, "CPlantedC4->m_flC4Blow", float);
+	NETVAR(GetDefuser, "CPlantedC4->m_hBombDefuser", std::uint32_t);
+	NETVAR(DefuseEndTime, "CPlantedC4->m_flDefuseCountDown", float);
+	NETVAR(HasDefuseKit, "CCSPlayer->m_bHasDefuser", bool);
+	NETVAR(TickBase, "CBasePlayer->m_nTickBase", int);
+	NETVAR(NextPrimaryAttackTime, "CBaseCombatWeapon->m_flNextPrimaryAttack", float);
 
 	// weapon stuff:
 	NETVAR(GetClip, "CBaseCombatWeapon->m_iClip1", int)
@@ -35,6 +47,11 @@ public:
 	constexpr bool SetupBones(matrix3x4_t* Out, std::int32_t Max, float CurrentTime) noexcept
 	{
 		return GetMemory()->Call<bool>(this + 0x4, 13, Out, Max, 0x000FFF00, CurrentTime);
+	}
+
+	CClientClass* GetClientClass()
+	{
+		return GetMemory()->Call<CClientClass*>(this + 0x8, 2);
 	}
 
     bool IsDormant()
@@ -76,20 +93,34 @@ public:
 		 return sqrt(GetVelocity().LengthSqr());
 	 }
 
+	 // C_BaseAnimating:
+
 	 int GetBone(const char* Name)
 	 {
-		 using LookupBoneFn = int(__thiscall*)(CEntity*, const char*);
+		 static const auto Address = GetMemory()->FindPattern("client.dll", "55 8B EC 53 56 8B F1 57 83 BE ? ? ? ? ? 75");
 
-		 static const auto LookupBone = reinterpret_cast<LookupBoneFn>(GetMemory()->FindPattern("client.dll","55 8B EC 53 56 8B F1 57 83 BE ? ? ? ? ? 75"));
-
-		 return LookupBone(this, Name);
+		 return GetMemory()->CallFromAddress<int>(Address, this, Name);
 	 }
+
+	 bool GetAttachment(int Number, Vector& Origin)
+	 {
+		 if (Number <= 0) return false;
+
+		 return GetMemory()->Call<bool, int, Vector&>(this, 84, Number, Origin);
+	 }
+
+	 bool GetAttachment(Vector& Origin);
 
 	 // weapon stuff:
 
 	 CEntity* GetActiveWeapon() noexcept
 	 {
 		 return GetMemory()->Call<CEntity*>(this, 268);
+	 }
+
+	 int GetMuzzleAttachmentIndex_1stPerson(CEntity* ViewModel) noexcept
+	 {
+		 return GetMemory()->Call<int>(this, 468, ViewModel);
 	 }
 
      int GetWeaponType() noexcept

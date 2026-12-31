@@ -74,7 +74,7 @@ void Aim::RecoilControl(CUserCmd* Cmd)
 {
 	auto pLocal = CEntity::GetLocalPlayer();
 
-	if (pLocal->GetActiveWeapon()->GetWeaponType() != WEAPONTYPE_SNIPER_RIFLE || pLocal->GetActiveWeapon()->GetWeaponType() != WEAPONTYPE_SHOTGUN) return;
+	if (pLocal->GetActiveWeapon()->GetWeaponType() == WEAPONTYPE_SNIPER_RIFLE || pLocal->GetActiveWeapon()->GetWeaponType() == WEAPONTYPE_SHOTGUN) return;
 
 	auto FixedAngles = Cmd->ViewAngles - pLocal->GetAimPunch();
 	FixedAngles.Clamp();

@@ -3,6 +3,7 @@
 #include <Volvo/Classes/CEntity.h>
 #include <Core/Interfaces/Interfaces.h>
 #include <Volvo/Classes/CClientClass.h>
+#include <Features/Prediction/Prediction.h>
 #include <format>
 
 Visuals* GetVisuals()
@@ -15,6 +16,12 @@ void Visuals::OnPaintTraverse()
 {
 	this->ESP();
 	this->BombInfo();
+	this->DrawImpactPos();
+}
+
+void Visuals::OnCreateMove(CUserCmd* Cmd)
+{
+	this->ImpactPos = GetPrediction()->PredictPositionAtCondition(Cmd, FL_ONGROUND, -1.f);
 }
 
 std::pair <const char*, const char*> BoneConnections[] 
@@ -158,6 +165,48 @@ void Visuals::BombInfo()
 	}
 }
 
+void Visuals::DrawImpactPos()
+{
+	auto* Local = CEntity::GetLocalPlayer();
+	if (!Local || !Local->IsAlive())
+		return;
+
+	const auto MoveType = Local->GetMoveType();
+	if ((Local->GetFlags() & FL_ONGROUND) || MoveType == MOVETYPE_LADDER || MoveType == MOVETYPE_NOCLIP)
+		return;
+
+	auto* I = GetInterfaces();
+
+	auto Pos = ImpactPos;
+
+	const Vector Min = Pos + Local->GetCollisionMins();
+	const Vector Max = Pos + Local->GetCollisionMaxs();
+
+	Vector Screen[8];
+
+	for (int i = 0; i < 8; ++i)
+	{
+		const Vector Corner{
+			(i & 1) ? Max.X : Min.X,
+			(i & 2) ? Max.Y : Min.Y,
+			(i & 4) ? Max.Z : Min.Z
+		};
+
+		if (I->DebugOverlay->ScreenPosition(Corner, Screen[i]))
+			return;
+	}
+
+	constexpr int Edges[][2]{
+		{ 0, 1 },{ 1, 3 },{ 3, 2 },{ 2, 0 }, 
+		{ 4, 5 },{ 5, 7 },{ 7, 6 },{ 6, 4 }, 
+		{ 0, 4 },{ 1, 5 },{ 2, 6 },{ 3, 7 }  
+	};
+
+	I->Surface->DrawSetColor(Color::White);
+
+	for (const auto& Edge : Edges)
+		I->Surface->DrawLine(Screen[Edge[0]], Screen[Edge[1]]);
+}
 
 /*
 	float flBombDamage = 500.0f;

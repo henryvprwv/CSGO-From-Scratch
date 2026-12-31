@@ -163,5 +163,31 @@ bool Interfaces::Setup()
 	------>>>>>> 0x14F is the offset
 	holy this this is complicated (probably cuz i chose the worst way to get the addr of beams xd)
 	*/
+
+	Movement = GetInterface<CSGameMovement>("GameMovement001", "client.dll");
+	if (!Movement) return false;
+
+	Prediction = GetInterface<IPrediction>("VClientPrediction001", "client.dll");
+	if (!Prediction) return false;
+
+	auto PlayStepSoundAddress = GetMemory()->FindPattern("client.dll", "55 8B EC 8B 45 ? 81 EC ? ? ? ? 53 8B D9 56 57 85 C0");
+
+	const auto MHPointer = *reinterpret_cast<const std::uint32_t*>(PlayStepSoundAddress + 0x173);
+
+	MoveHelper = *reinterpret_cast<IMoveHelper**>(static_cast<std::uintptr_t>(MHPointer));
+
+	if (!MoveHelper) return false;
+
+	/*
+	https://github.com/ValveSoftware/source-sdk-2013/blob/93cc9fd08e7fcf31c91429bedf205f4d369eadea/src/game/shared/baseplayer_shared.cpp#L699
+
+	101B2F60 start of PlayStepSound
+	101B30D1 8B 0D C0 4C 33 15  mov ecx, MOVEHELPER_POINTER
+	add 2 to 101B30D1
+	-> movehelper is at 101B30D3
+
+	offset is 101B30D3 - 101B2F60 = 173
+	*/
+
 	return true;
 }

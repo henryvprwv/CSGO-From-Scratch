@@ -15,9 +15,19 @@ struct Vector
         return { X + Other.X, Y + Other.Y, Z + Other.Z };
     }
 
+    Vector operator + (const float Value) const
+    {
+        return { X + Value, Y + Value, Z + Value };
+    }
+
     Vector operator - (const Vector& Other) const
     {
         return { X - Other.X, Y - Other.Y, Z - Other.Z };
+    }
+
+    Vector operator - (const float Value) const
+    {
+        return { X - Value, Y - Value, Z - Value };
     }
 
     Vector operator * (const Vector& Other) const
@@ -119,3 +129,20 @@ struct alignas(16) VectorAligned : Vector
 
 static_assert(sizeof(VectorAligned) == 16, "VectorAligned must match the engine layout");
 static_assert(alignof(VectorAligned) == 16, "VectorAligned must be 16-byte aligned");
+
+enum 
+{
+    LOW_FRONT_RIGH,
+    LOW_FRONT_LEFT,
+    LOW_BACK_RIGHT,
+    LOW_BACK_LEFT,
+    HIGH_FRONT_RIGH,
+    HIGH_FRONT_LEFT,
+    HIGH_BACK_RIGHT,
+    HIGH_BACK_LEFT,
+};
+
+struct BBox
+{
+    Vector Corner[8];
+};

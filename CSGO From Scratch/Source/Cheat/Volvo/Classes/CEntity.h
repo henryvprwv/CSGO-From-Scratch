@@ -6,6 +6,7 @@
 #include <Volvo/Classes/Vector.h>
 #include <Volvo/Classes/Matrix.h>
 #include <Volvo/Classes/CClientClass.h>
+#include <Volvo/Classes/CUserCmd.h>
 
 // i keep forgetting:
 // 0x00	IClientUnknown 
@@ -33,8 +34,11 @@ public:
 	NETVAR(GetDefuser, "CPlantedC4->m_hBombDefuser", std::uint32_t);
 	NETVAR(DefuseEndTime, "CPlantedC4->m_flDefuseCountDown", float);
 	NETVAR(HasDefuseKit, "CCSPlayer->m_bHasDefuser", bool);
+	NETVAR(IsDefusing, "CCSPlayer->m_bIsDefusing", bool);
 	NETVAR(TickBase, "CBasePlayer->m_nTickBase", int);
 	NETVAR(NextPrimaryAttackTime, "CBaseCombatWeapon->m_flNextPrimaryAttack", float);
+	NETVAR(GetCollisionMins, "CCSPlayer->m_vecMins", Vector);
+	NETVAR(GetCollisionMaxs, "CCSPlayer->m_vecMaxs", Vector);
 
 	// weapon stuff:
 	NETVAR(GetClip, "CBaseCombatWeapon->m_iClip1", int)
@@ -64,6 +68,11 @@ public:
 		return GetMemory()->Call<std::int32_t>(this + 0x8, 10);
 	}
 
+	CUserCmd*& CurrentCommand() noexcept
+	{
+		return *reinterpret_cast<CUserCmd**>(this + 0x3348); // ty gpt for the offset
+	}
+
 	const Vector& GetAbsOrigin() noexcept
 	{
 		return GetMemory()->Call<const Vector&>(this, 10);
@@ -91,6 +100,27 @@ public:
 	 float GetSpeed()
 	 {
 		 return sqrt(GetVelocity().LengthSqr());
+	 }
+
+	 BBox GetBBox()
+	 {
+		 Vector Origin = GetAbsOrigin();
+		 Vector Min = Origin + GetCollisionMins();
+		 Vector Max = Origin + GetCollisionMaxs();
+
+		 BBox Box{};
+
+		 Box.Corner[LOW_FRONT_RIGH] = { Max.X, Min.Y, Min.Z };
+		 Box.Corner[LOW_FRONT_LEFT] = { Min.X, Min.Y, Min.Z };
+		 Box.Corner[LOW_BACK_RIGHT] = { Max.X, Max.Y, Min.Z };
+		 Box.Corner[LOW_BACK_LEFT]  = { Min.X, Max.Y, Min.Z };
+
+		 Box.Corner[HIGH_FRONT_RIGH] = { Max.X, Min.Y, Max.Z };
+		 Box.Corner[HIGH_FRONT_LEFT] = { Min.X, Min.Y, Max.Z };
+		 Box.Corner[HIGH_BACK_RIGHT] = { Max.X, Max.Y, Max.Z };
+		 Box.Corner[HIGH_BACK_LEFT]  = { Min.X, Max.Y, Max.Z };
+
+		 return Box;
 	 }
 
 	 // C_BaseAnimating:

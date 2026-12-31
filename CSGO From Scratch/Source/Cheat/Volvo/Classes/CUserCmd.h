@@ -55,4 +55,6 @@ public:
 	short	MouseDX;		
 	short	MouseDY;		
 	bool	HasBeenPredicted; //at least once this tick
+	Vector  HeadAngles;
+	Vector  HeadOffset; // why are they so deep down i didnt see them
 };

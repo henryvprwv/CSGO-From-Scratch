@@ -20,6 +20,7 @@ private:
 	void RevealRadar();
 	void HideRecoil(CViewSetup* ViewSetup);
 	void AutoPistol(CUserCmd* Cmd);
+	void DefuseLock(CUserCmd* Cmd);
 };
 
 Misc* GetMisc();

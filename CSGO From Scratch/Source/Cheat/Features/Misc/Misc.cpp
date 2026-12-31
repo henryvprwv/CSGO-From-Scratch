@@ -31,6 +31,7 @@ void Misc::OnCreateMove(CUserCmd* Cmd)
 {
 	this->RevealRadar();
 	this->AutoPistol(Cmd);
+	this->DefuseLock(Cmd);
 }
 
 void Misc::HealthShotHitmarker(IGameEvent* Event)
@@ -60,6 +61,7 @@ void Misc::BulletTracers(IGameEvent* Event)
 	if (!strcmp(Event->GetName(), "player_death"))
 	{
 		if (GetInterfaces()->Engine->GetPlayerForUserID(Event->GetInt("attacker")) != GetInterfaces()->Engine->GetLocalPlayer()) return;
+		if (std::string(Event->GetString("weapon")).contains("knife")) return;
 		BeamInfo_t info;
 
 		info.m_vecStart = MuzzlePos;
@@ -129,6 +131,7 @@ void Misc::RevealRadar()
 
 void Misc::HideRecoil(CViewSetup* ViewSetup)
 {
+	if (Config::Misc::ThirdpersonEnabled) return;
 	ViewSetup->angles = ViewSetup->angles - CEntity::GetLocalPlayer()->GetAimPunch() / 2;
 }
 
@@ -141,4 +144,20 @@ void Misc::AutoPistol(CUserCmd* Cmd)
 	if (CurWeapon->GetWeaponType() != WEAPONTYPE_PISTOL || !(Cmd->Buttons & IN_ATTACK)) return;
 
 	if (CurWeapon->NextPrimaryAttackTime() >= GetInterfaces()->GlobalVars->CurrentTime) Cmd->Buttons &= ~IN_ATTACK;
+}
+
+void Misc::DefuseLock(CUserCmd* Cmd)
+{
+	auto pLocal = CEntity::GetLocalPlayer();
+	static Vector AngAtBomb;
+
+	if (Cmd->Buttons & IN_ATTACK) return;
+
+	if (!pLocal->IsDefusing() || !(Cmd->Buttons & IN_USE))
+	{
+		AngAtBomb = Cmd->ViewAngles;
+		return;
+	}
+
+	Cmd->ViewAngles = AngAtBomb;
 }

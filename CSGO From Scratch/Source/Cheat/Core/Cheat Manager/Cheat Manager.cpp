@@ -15,6 +15,7 @@
 #include <Features/Aim/Aim.h>
 #include <Features/Visuals/Visuals.h>
 #include <Features/Misc/Misc.h>
+#include <Features/Prediction/Prediction.h>
 #include <Other/Keybinds/KeybindManager.h>
 
 CheatManager* GetCheatManager()
@@ -60,9 +61,22 @@ void CheatManager::OnShutdown()
 	FreeConsole();
 }
 
+void CheatManager::OnCMPrePrediction(CUserCmd* Cmd, CEntity* pLocal)
+{
+	if (pLocal->IsAlive())
+	{
+		GetMovement()->OnCMPrePrediction(Cmd);
+	}
+}
+
 void CheatManager::OnCreateMove(CUserCmd* Cmd)
 {
 	auto pLocal = CEntity::GetLocalPlayer();
+	if (!pLocal) return;
+
+	this->OnCMPrePrediction(Cmd, pLocal);
+
+	GetPrediction()->Start(Cmd);
 
 	if (pLocal->IsAlive())
 	{
@@ -70,7 +84,10 @@ void CheatManager::OnCreateMove(CUserCmd* Cmd)
 		GetAim()->OnCreateMove(Cmd);
 		GetMisc()->OnCreateMove(Cmd);
 		GetKeybindManager()->OnCreateMove();
+		GetVisuals()->OnCreateMove(Cmd);
 	}
+
+	GetPrediction()->End();
 }
 
 void CheatManager::OnPaintTraverse(int VGUIPannel)

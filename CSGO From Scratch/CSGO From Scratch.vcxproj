@@ -96,7 +96,7 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>WIN32;_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <LanguageStandard>stdcpp20</LanguageStandard>
+      <LanguageStandard>stdcpp23</LanguageStandard>
       <AdditionalIncludeDirectories>C:\Users\Henry\source\repos\CSGO Stuff\CSGO From Scratch\CSGO From Scratch\Source\Cheat;C:\Users\Henry\source\repos\CSGO Stuff\CSGO From Scratch\CSGO From Scratch\External;$(ProjectDir)External\MinHook\Include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
@@ -115,7 +115,7 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>WIN32;NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <LanguageStandard>stdcpp20</LanguageStandard>
+      <LanguageStandard>stdcpp23</LanguageStandard>
       <AdditionalIncludeDirectories>C:\Users\Henry\source\repos\CSGO Stuff\CSGO From Scratch\CSGO From Scratch\Source\Cheat;C:\Users\Henry\source\repos\CSGO Stuff\CSGO From Scratch\CSGO From Scratch\External;$(ProjectDir)External\MinHook\Include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
@@ -132,7 +132,7 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <LanguageStandard>stdcpp20</LanguageStandard>
+      <LanguageStandard>stdcpp23</LanguageStandard>
       <AdditionalIncludeDirectories>C:\Users\Henry\source\repos\CSGO Stuff\CSGO From Scratch\CSGO From Scratch\Source\Cheat;C:\Users\Henry\source\repos\CSGO Stuff\CSGO From Scratch\CSGO From Scratch\External;$(ProjectDir)External\MinHook\Include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
@@ -151,7 +151,7 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <LanguageStandard>stdcpp20</LanguageStandard>
+      <LanguageStandard>stdcpp23</LanguageStandard>
       <AdditionalIncludeDirectories>C:\Users\Henry\source\repos\CSGO Stuff\CSGO From Scratch\CSGO From Scratch\Source\Cheat;C:\Users\Henry\source\repos\CSGO Stuff\CSGO From Scratch\CSGO From Scratch\External;$(ProjectDir)External\MinHook\Include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
@@ -180,12 +180,14 @@
     <ClCompile Include="Source\Cheat\Features\Aim\Aim.cpp" />
     <ClCompile Include="Source\Cheat\Features\Misc\Misc.cpp" />
     <ClCompile Include="Source\Cheat\Features\Movement\Movement.cpp" />
+    <ClCompile Include="Source\Cheat\Features\Prediction\Prediction.cpp" />
     <ClCompile Include="Source\Cheat\Features\Visuals\Visuals.cpp" />
     <ClCompile Include="Source\Cheat\Other\Events\Events.cpp" />
     <ClCompile Include="Source\Cheat\Other\Keybinds\KeybindManager.cpp" />
     <ClCompile Include="Source\Cheat\Utility\Memory\Memory.cpp" />
     <ClCompile Include="Source\Cheat\Volvo\Classes\CEntity.cpp" />
     <ClCompile Include="Source\Cheat\Volvo\Interfaces\IEngineTrace.cpp" />
+    <ClCompile Include="Source\Cheat\Volvo\Interfaces\IPrediction.h" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="External\MinHook\Include\MinHook.h" />
@@ -207,6 +209,7 @@
     <ClInclude Include="Source\Cheat\Features\Aim\Aim.h" />
     <ClInclude Include="Source\Cheat\Features\Misc\Misc.h" />
     <ClInclude Include="Source\Cheat\Features\Movement\Movement.h" />
+    <ClInclude Include="Source\Cheat\Features\Prediction\Prediction.h" />
     <ClInclude Include="Source\Cheat\Features\Visuals\Visuals.h" />
     <ClInclude Include="Source\Cheat\Other\Config\Config.h" />
     <ClInclude Include="Source\Cheat\Other\Events\Events.h" />
@@ -214,6 +217,7 @@
     <ClInclude Include="Source\Cheat\Utility\Memory\FNV.h" />
     <ClInclude Include="Source\Cheat\Utility\Memory\Memory.h" />
     <ClInclude Include="Source\Cheat\Volvo\Classes\CClientClass.h" />
+    <ClInclude Include="Source\Cheat\Volvo\Classes\CMoveData.h" />
     <ClInclude Include="Source\Cheat\Volvo\Classes\CRecvTable.h" />
     <ClInclude Include="Source\Cheat\Volvo\Classes\CUserCmd.h" />
     <ClInclude Include="Source\Cheat\Volvo\Classes\CViewSetup.h" />
@@ -225,6 +229,7 @@
     <ClInclude Include="Source\Cheat\Volvo\Interfaces\CGlobalVarsBase.h" />
     <ClInclude Include="Source\Cheat\Volvo\Interfaces\ClientModeShared.h" />
     <ClInclude Include="Source\Cheat\Volvo\Classes\Color.h" />
+    <ClInclude Include="Source\Cheat\Volvo\Interfaces\CSGameMovement.h" />
     <ClInclude Include="Source\Cheat\Volvo\Interfaces\IClientEntityList.h" />
     <ClInclude Include="Source\Cheat\Volvo\Interfaces\IBaseClientDLL.h" />
     <ClInclude Include="Source\Cheat\Volvo\Interfaces\ICvar.h" />
@@ -232,6 +237,7 @@
     <ClInclude Include="Source\Cheat\Volvo\Interfaces\IEngineVGui.h" />
     <ClInclude Include="Source\Cheat\Volvo\Interfaces\IGameEvent.h" />
     <ClInclude Include="Source\Cheat\Volvo\Interfaces\IInput.h" />
+    <ClInclude Include="Source\Cheat\Volvo\Interfaces\IMoveHelper.h" />
     <ClInclude Include="Source\Cheat\Volvo\Interfaces\IPanel.h" />
     <ClInclude Include="Source\Cheat\Volvo\Interfaces\ISurface.h" />
     <ClInclude Include="Source\Cheat\Volvo\Interfaces\IVDebugOverlay.h" />

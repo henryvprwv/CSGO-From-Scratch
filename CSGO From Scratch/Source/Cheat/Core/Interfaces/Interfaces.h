@@ -14,6 +14,9 @@
 #include <Volvo/Interfaces/CGlobalVarsBase.h>
 #include <Volvo/Interfaces/IInput.h>
 #include <Volvo/Interfaces/IViewRenderBeams.h>
+#include <Volvo/Interfaces/CSGameMovement.h>
+#include <Volvo/Interfaces/IPrediction.h>
+#include <Volvo/Interfaces/IMoveHelper.h>
 
 class Interfaces
 {
@@ -34,6 +37,9 @@ public:
 	CGlobalVarsBase* GlobalVars = nullptr;
 	IInput* Input = nullptr;
 	IViewRenderBeams* Beams = nullptr;
+	CSGameMovement* Movement = nullptr;
+	IPrediction* Prediction = nullptr;
+	IMoveHelper* MoveHelper = nullptr;
 };
 
 Interfaces* GetInterfaces();

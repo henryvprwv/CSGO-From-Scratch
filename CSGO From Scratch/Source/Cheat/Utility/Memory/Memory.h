@@ -23,7 +23,7 @@ public:
 	Return CallFromAddress(uintptr_t Address, void* This, Arguments... Args)
 	{
 		using FunctionDec = Return(__thiscall*)(void*, Arguments...);
-		auto Function = reinterpret_cast<FunctionDec>(Address);
+		FunctionDec Function = reinterpret_cast<FunctionDec>(Address);
 
 		return Function(This, Args...);
 	}

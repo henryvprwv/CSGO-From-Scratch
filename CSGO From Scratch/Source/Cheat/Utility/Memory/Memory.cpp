@@ -14,7 +14,7 @@ Memory* GetMemory()
 
 uintptr_t Memory::FindPattern(const char* ModuleName, const char* Pattern)
 {
-    auto base = reinterpret_cast<uint8_t*>(GetModuleHandleA(ModuleName));
+    uint8_t* base = reinterpret_cast<uint8_t*>(GetModuleHandleA(ModuleName));
     if (!base) return 0;
 
     std::vector<int> sig;
@@ -35,11 +35,11 @@ uintptr_t Memory::FindPattern(const char* ModuleName, const char* Pattern)
     }
     if (sig.empty()) return 0;
 
-    auto dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
-    auto nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
-    auto end = base + nt->OptionalHeader.SizeOfImage;
+    IMAGE_DOS_HEADER* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
+    IMAGE_NT_HEADERS* nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+    uint8_t* end = base + nt->OptionalHeader.SizeOfImage;
 
-    auto it = std::search(base, end, sig.begin(), sig.end(), [](uint8_t byte, int s) { return s == -1 || byte == s; });
+    uint8_t* it = std::search(base, end, sig.begin(), sig.end(), [](uint8_t byte, int s) { return s == -1 || byte == s; });
 
     return it != end ? reinterpret_cast<uintptr_t>(it) : 0;
 }

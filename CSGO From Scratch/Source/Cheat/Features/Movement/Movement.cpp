@@ -21,6 +21,7 @@ void Movement::OnCreateMove(CUserCmd* Cmd)
 	this->FastLadder(Cmd);
 	this->LadderBounce(Cmd);
 	this->QuickStop(Cmd, false);
+	//this->CrouchBug(Cmd);
 }
 
 void Movement::OnCMPrePrediction(CUserCmd* Cmd)
@@ -30,7 +31,7 @@ void Movement::OnCMPrePrediction(CUserCmd* Cmd)
 
 void Movement::BunnyHop(CUserCmd* Cmd)
 {
-    auto pLocal = CEntity::GetLocalPlayer();
+    CEntity* pLocal = CEntity::GetLocalPlayer();
 
 	if (pLocal->GetMoveType() == MOVETYPE_LADDER) return;
 
@@ -40,7 +41,7 @@ void Movement::BunnyHop(CUserCmd* Cmd)
 
 void Movement::FastLadder(CUserCmd* Cmd)
 {
-	auto pLocal = CEntity::GetLocalPlayer();
+	CEntity* pLocal = CEntity::GetLocalPlayer();
 
 	bool IsOnLadder = (pLocal->GetMoveType() == MOVETYPE_LADDER);
 	static bool WasOnLadder = false;
@@ -70,7 +71,7 @@ void Movement::FastLadder(CUserCmd* Cmd)
 
 void Movement::EdgeJump(CUserCmd* Cmd)
 {
-	auto pLocal = CEntity::GetLocalPlayer();
+	CEntity* pLocal = CEntity::GetLocalPlayer();
 
 	if (!(pLocal->GetFlags() & FL_ONGROUND) && GetPrediction()->GetOldFlags() & FL_ONGROUND)
 		Cmd->Buttons |= IN_JUMP;
@@ -78,19 +79,45 @@ void Movement::EdgeJump(CUserCmd* Cmd)
 
 void Movement::LadderBounce(CUserCmd* Cmd)
 {
-	auto pLocal = CEntity::GetLocalPlayer();
+	CEntity* pLocal = CEntity::GetLocalPlayer();
 
 	if ((pLocal->GetFlags() & FL_ONGROUND) && (pLocal->GetMoveType() == MOVETYPE_LADDER))
 		Cmd->Buttons |= IN_JUMP;
 }
 
+void Movement::CrouchBug(CUserCmd* Cmd)
+{
+	CEntity* pLocal = CEntity::GetLocalPlayer();
+
+	if (pLocal->GetFlags() & FL_ONGROUND) return;
+	if (pLocal->GetMoveType() & (MOVETYPE_LADDER | MOVETYPE_NOCLIP)) return;
+
+	Cmd->Buttons |= IN_DUCK;
+
+	Vector LocalPos = pLocal->GetAbsOrigin();
+
+	Ray TraceRay;
+	TraceRay.Init(LocalPos, LocalPos - Vector{ 0, 0 , 100 });
+	CTraceFilter Filter{ pLocal };
+	CGameTrace Trace;
+	GetInterfaces()->Trace->TraceRay(TraceRay, MASK_SHOT, &Filter, &Trace);
+
+	Vector PosNextTick = LocalPos + LocalPos * pLocal->GetVelocity();
+	if (PosNextTick.Z > Trace.EndPos.Z) return;
+
+	if (pLocal->GetAbsOrigin().Z - Trace.EndPos.Z < 10)
+	{
+		Cmd->Buttons &= ~IN_DUCK;
+		Cmd->Buttons |= IN_JUMP;
+		pLocal->HealthShotExpTime() = GetInterfaces()->GlobalVars->CurrentTime + 1.f;
+	}
+}
+
 void Movement::QuickStop(CUserCmd* Cmd, bool ShouldStopNow)
 {
-	if (Cmd->Buttons & IN_JUMP) return; // fucks with bhop a lil otherwise
+	CEntity* pLocal = CEntity::GetLocalPlayer();
 
-	auto pLocal = CEntity::GetLocalPlayer();
-
-	auto Movetype = pLocal->GetMoveType();
+	int Movetype = pLocal->GetMoveType();
 
 	if (Movetype == MOVETYPE_LADDER || Movetype == MOVETYPE_NOCLIP) return;
 
@@ -101,10 +128,10 @@ void Movement::QuickStop(CUserCmd* Cmd, bool ShouldStopNow)
 
 	if (!(pLocal->GetFlags() & FL_ONGROUND)) return;
 
-	auto Velocity = pLocal->GetVelocity();
-	auto Speed = pLocal->GetSpeed();
+	Vector Velocity = pLocal->GetVelocity();
+	float Speed = pLocal->GetSpeed();
 
-	if (Speed < 15.f)
+	if (Speed == 0 && GetPrediction()->GetOldVelocity().Length())
 	{
 		Cmd->ForwardMove = 0;
 		Cmd->SideMove = 0;
@@ -128,4 +155,3 @@ void Movement::QuickStop(CUserCmd* Cmd, bool ShouldStopNow)
 	Cmd->ForwardMove = FinalDir.X;
 	Cmd->SideMove = -FinalDir.Y;
 }
-

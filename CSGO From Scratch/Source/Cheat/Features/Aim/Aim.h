@@ -9,6 +9,7 @@ public:
 private:
 	void TriggerBot(CUserCmd* Cmd);
 	void RecoilControl(CUserCmd* Cmd);
+	void Aimbot(CUserCmd* Cmd);
 };
 
 Aim* GetAim();

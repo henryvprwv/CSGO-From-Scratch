@@ -5,7 +5,7 @@
 
 bool CGameTrace::DidHitWorld() const
 {
-	auto EntityList = GetInterfaces()->EntityList;
+	IClientEntityList* EntityList = GetInterfaces()->EntityList;
 	if (!EntityList) return false;
 
 	return Ent == EntityList->GetClientEntity(0);

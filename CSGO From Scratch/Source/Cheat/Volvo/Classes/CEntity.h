@@ -7,6 +7,7 @@
 #include <Volvo/Classes/Matrix.h>
 #include <Volvo/Classes/CClientClass.h>
 #include <Volvo/Classes/CUserCmd.h>
+#include <Features/Prediction/PredictionCopy.h>
 
 // i keep forgetting:
 // 0x00	IClientUnknown 
@@ -19,7 +20,7 @@ class CEntity
 public:
 	NETVAR(GetMoveType, "C_BaseEntity->m_MoveType", int);
 	NETVAR(GetFlags, "CBasePlayer->m_fFlags", int);
-	NETVAR(Immune, "CCSPlayer->m_bGunGameImmunity", bool);
+	NETVAR(IsImmune, "CCSPlayer->m_bGunGameImmunity", bool);
 	NETVAR(GetVelocity, "CCSPlayer->m_vecVelocity[0]", Vector);
 	NETVAR(HealthShotExpTime, "CCSPlayer->m_flHealthShotBoostExpirationTime", float);
 	NETVAR(IsScoped, "CCSPlayer->m_bIsScoped", bool);
@@ -83,6 +84,19 @@ public:
 		return GetMemory()->Call<std::int32_t>(this, 122);
 	}
 
+	const char* GetClassName() noexcept
+	{
+		return GetMemory()->Call<const char*>(this, 143);
+	}
+
+	datamap_t* GetPredDescMap()
+	{
+		return GetMemory()->Call<datamap_t*>(this, 17);
+	}
+
+	void SaveData();
+	void RestoreData();
+
 	Vector GetEyePosition() noexcept
 	{
 		Vector EyePosition;
@@ -99,7 +113,7 @@ public:
 
 	 float GetSpeed()
 	 {
-		 return sqrt(GetVelocity().LengthSqr());
+		 return GetVelocity().Length();
 	 }
 
 	 BBox GetBBox()
@@ -127,7 +141,7 @@ public:
 
 	 int GetBone(const char* Name)
 	 {
-		 static const auto Address = GetMemory()->FindPattern("client.dll", "55 8B EC 53 56 8B F1 57 83 BE ? ? ? ? ? 75");
+		 static const uintptr_t Address = GetMemory()->FindPattern("client.dll", "55 8B EC 53 56 8B F1 57 83 BE ? ? ? ? ? 75");
 
 		 return GetMemory()->CallFromAddress<int>(Address, this, Name);
 	 }

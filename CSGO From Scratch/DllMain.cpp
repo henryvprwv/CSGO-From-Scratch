@@ -24,7 +24,7 @@ BOOL WINAPI DllMain(HINSTANCE hinstDLL,  DWORD fdwReason, LPVOID lpvReserved)
     {
         DisableThreadLibraryCalls(hinstDLL);
 
-        const auto Thread = CreateThread(nullptr, NULL, reinterpret_cast<LPTHREAD_START_ROUTINE>(StartupThread), hinstDLL, NULL, nullptr);
+        const HANDLE Thread = CreateThread(nullptr, NULL, reinterpret_cast<LPTHREAD_START_ROUTINE>(StartupThread), hinstDLL, NULL, nullptr);
 
         if (Thread)
             CloseHandle(Thread);

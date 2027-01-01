@@ -7,6 +7,8 @@
 #include <Volvo/Classes/CUserCmd.h>
 #include <Other/Config/Config.h>
 
+#include <Features/Prediction/Prediction.h>
+
 Misc* GetMisc()
 {
 	static Misc GMisc{};
@@ -45,7 +47,7 @@ void Misc::BulletTracers(IGameEvent* Event)
 	static Vector ImpactPos;
 	static Vector MuzzlePos;
 
-	auto* Local = CEntity::GetLocalPlayer();
+	CEntity* Local = CEntity::GetLocalPlayer();
 
 	if (!strcmp(Event->GetName(), "bullet_impact"))
 	{
@@ -96,7 +98,7 @@ void Misc::ThirdPerson(CViewSetup* ViewSetup)
 	{
 		GetInterfaces()->Input->CAM_ToThirdPerson();
 
-		auto pLocal = CEntity::GetLocalPlayer();
+		CEntity* pLocal = CEntity::GetLocalPlayer();
 
 		Vector Forward;
 		Vector::AngleVectors(ViewSetup->angles, &Forward);
@@ -122,7 +124,7 @@ void Misc::RevealRadar()
 {
 	for (int i = 1; i < 64; i++)
 	{
-		auto Entity = GetInterfaces()->EntityList->GetClientEntity(i);
+		CEntity* Entity = GetInterfaces()->EntityList->GetClientEntity(i);
 		if (!Entity) continue; // i dont think any more checks are needed it just doesnt set spotted if its not happy
 
 		Entity->IsSpotted() = true;
@@ -137,9 +139,9 @@ void Misc::HideRecoil(CViewSetup* ViewSetup)
 
 void Misc::AutoPistol(CUserCmd* Cmd)
 {
-	auto pLocal = CEntity::GetLocalPlayer();
+	CEntity* pLocal = CEntity::GetLocalPlayer();
 
-	auto CurWeapon = pLocal->GetActiveWeapon();
+	CEntity* CurWeapon = pLocal->GetActiveWeapon();
 
 	if (CurWeapon->GetWeaponType() != WEAPONTYPE_PISTOL || !(Cmd->Buttons & IN_ATTACK)) return;
 
@@ -148,7 +150,7 @@ void Misc::AutoPistol(CUserCmd* Cmd)
 
 void Misc::DefuseLock(CUserCmd* Cmd)
 {
-	auto pLocal = CEntity::GetLocalPlayer();
+	CEntity* pLocal = CEntity::GetLocalPlayer();
 	static Vector AngAtBomb;
 
 	if (Cmd->Buttons & IN_ATTACK) return;

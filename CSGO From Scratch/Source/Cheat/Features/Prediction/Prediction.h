@@ -2,6 +2,7 @@
 
 #include <Volvo/Classes/CUserCmd.h>
 #include <Volvo/Classes/CMoveData.h>
+#include <vector>
 
 class Prediction
 {
@@ -9,20 +10,31 @@ public:
 	void Start(CUserCmd* Cmd);
 	void End();
 
+	void OnCreateMove(CUserCmd* Cmd);
+
 	int GetOldFlags() { return this->OldFlags; };
 	bool IsInPrediction() { return this->InPrediction; };
+	Vector GetOldAbsOrigin() { return this->OldAbsOrigin; };
+	Vector GetOldVelocity() { return this->OldVelocity; };
 
-	Vector PredictPositionAtCondition(CUserCmd* Cmd, int Flag = -1, float Speed = -1);
+	Vector GetPredictedLandingPos() { return this->PredictedLandingPos; };
+	float GetPredictedFallDamage() { return this->PredictedFallDamage; };
+
+	Vector PredictLandingPosition(CUserCmd* Cmd, float* FallDamage);
 private:
 	CUserCmd CmdCpy{};
 	CUserCmd* OldCurrentCommand{};
 	CMoveData Move{};
 	float OldCurrentTime{};
 	float OldFrameTime{};
+	int OldFlags{};
+	Vector OldAbsOrigin{};
+	Vector OldVelocity{};
+
+	Vector PredictedLandingPos{};
+	float PredictedFallDamage{};
 
 	bool InPrediction{};
-
-	int OldFlags{};
 };
 
 Prediction* GetPrediction();

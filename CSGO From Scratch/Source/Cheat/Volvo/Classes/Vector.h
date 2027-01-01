@@ -83,6 +83,11 @@ struct Vector
         return (X * X + Y * Y + Z * Z);
     }
 
+    float Length() const
+    {
+        return std::sqrt(LengthSqr());
+    }
+
     static void AngleVectors(const Vector& Angles, Vector* Forward, Vector* Right = nullptr, Vector* Up = nullptr)
     {
         static constexpr float kDeg2Rad = 3.14159265358979323846f / 180.f;

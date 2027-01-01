@@ -27,8 +27,8 @@ Netvars* GetNetVars();
 inline std::add_lvalue_reference_t<__VA_ARGS__> Name() noexcept \
 { \
 	static constexpr std::uint32_t HashVal = FNV::HashConst(Var); \
-	const auto& NetVarData = GetNetVars()->Data; \
-	if (const auto It = NetVarData.find(HashVal); It != NetVarData.end()) \
+	const std::unordered_map<std::uint32_t, std::uint32_t>& NetVarData = GetNetVars()->Data; \
+	if (const std::unordered_map<std::uint32_t, std::uint32_t>::const_iterator It = NetVarData.find(HashVal); It != NetVarData.end()) \
 		return *reinterpret_cast<std::add_pointer_t<__VA_ARGS__>>(reinterpret_cast<std::uintptr_t>(this) + It->second); \
 	static std::decay_t<__VA_ARGS__> Dummy{ }; \
 	return Dummy; \

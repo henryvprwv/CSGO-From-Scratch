@@ -1,5 +1,8 @@
 #include "Prediction.h"
 
+#include <iostream>
+#include <iomanip>
+
 #include <Core/Interfaces/Interfaces.h>
 
 Prediction* GetPrediction()
@@ -14,15 +17,19 @@ void Prediction::Start(CUserCmd* Cmd)
 	CmdCpy = *Cmd;
 	Move = {};
 
-	auto pLocal = CEntity::GetLocalPlayer();
+	CEntity* pLocal = CEntity::GetLocalPlayer();
 	if (!pLocal->IsAlive()) return;
 
+	pLocal->SaveData();
+
 	OldFlags = pLocal->GetFlags();
+	OldAbsOrigin = pLocal->GetAbsOrigin();
+	OldVelocity = pLocal->GetVelocity();
 
 	OldCurrentCommand = pLocal->CurrentCommand();
 	pLocal->CurrentCommand() = &CmdCpy;
 
-	auto Globals = GetInterfaces()->GlobalVars;
+	CGlobalVarsBase* Globals = GetInterfaces()->GlobalVars;
 
 	OldCurrentTime = Globals->CurrentTime;
 	OldFrameTime = Globals->FrameTime;
@@ -47,8 +54,10 @@ void Prediction::End()
 {
 	if (!InPrediction) return;
 
-	auto Globals = GetInterfaces()->GlobalVars;
-	auto pLocal = CEntity::GetLocalPlayer();
+	CGlobalVarsBase* Globals = GetInterfaces()->GlobalVars;
+	CEntity* pLocal = CEntity::GetLocalPlayer();
+
+	pLocal->RestoreData();
 
 	Globals->CurrentTime = OldCurrentTime;
 	Globals->FrameTime = OldFrameTime;
@@ -58,31 +67,36 @@ void Prediction::End()
 	GetInterfaces()->MoveHelper->SetHost(nullptr);
 }
 
-Vector Prediction::PredictPositionAtCondition(CUserCmd* Cmd, int Flag, float Speed)
+void Prediction::OnCreateMove(CUserCmd* Cmd)
 {
-	InPrediction = true;
+	this->PredictedLandingPos = this->PredictLandingPosition(Cmd, &this->PredictedFallDamage);
+}
 
-	auto CmdCpyLoc = *Cmd;
+Vector Prediction::PredictLandingPosition(CUserCmd* Cmd, float* FallDamage)
+{
+	CUserCmd CmdCpyLoc = *Cmd;
 	CMoveData MoveLoc = {};
 
-	auto pLocal = CEntity::GetLocalPlayer();
+	CEntity* pLocal = CEntity::GetLocalPlayer();
 	if (!pLocal->IsAlive() || pLocal->GetMoveType() & (MOVETYPE_LADDER | MOVETYPE_NOCLIP)) return {};
 
-	auto OldCurrentCommandLoc = pLocal->CurrentCommand();
+	pLocal->SaveData();
+
+	CUserCmd* OldCurrentCommandLoc = pLocal->CurrentCommand();
 	pLocal->CurrentCommand() = &CmdCpy;
 
-	auto Globals = GetInterfaces()->GlobalVars;
+	CGlobalVarsBase* Globals = GetInterfaces()->GlobalVars;
 
-	auto OldCurrentTimeLoc = Globals->CurrentTime;
-	auto OldFrameTimeLoc = Globals->FrameTime;
+	float OldCurrentTimeLoc = Globals->CurrentTime;
+	float OldFrameTimeLoc = Globals->FrameTime;
 
-	bool ConditionMet = false;
 	Vector Pos{};
+	Vector PrePos = pLocal->GetAbsOrigin();
 
-	int i = 2; //ill just assume we only call this while already predicted once
-	while (!ConditionMet)
+	int i = 1;
+	while ((pLocal->GetFlags() & FL_ONGROUND) == 0)
 	{
-		Globals->CurrentTime = pLocal->TickBase() * Globals->IntervalPerTick * i;
+		Globals->CurrentTime = OldCurrentTimeLoc + i * Globals->IntervalPerTick;
 
 		Globals->FrameTime = Globals->IntervalPerTick;
 
@@ -90,21 +104,28 @@ Vector Prediction::PredictPositionAtCondition(CUserCmd* Cmd, int Flag, float Spe
 
 		GetInterfaces()->Movement->StartTrackPredictionErrors(pLocal);
 
+		const float FallSpeed = -pLocal->GetVelocity().Z;
+
+		const Vector Before = pLocal->GetVelocity();
+
 		GetInterfaces()->Prediction->SetupMove(pLocal, &CmdCpyLoc, GetInterfaces()->MoveHelper, &MoveLoc);
 		GetInterfaces()->Movement->ProcessMovement(pLocal, &MoveLoc);
 		GetInterfaces()->Prediction->FinishMove(pLocal, &CmdCpyLoc, &MoveLoc);
 
+		const Vector After = pLocal->GetVelocity();
+
 		GetInterfaces()->Movement->FinishTrackPredictionErrors(pLocal);
 		GetInterfaces()->Movement->Reset();
 
-		if (Flag != -1)  ConditionMet = (pLocal->GetFlags() & Flag) != 0;
-
-		else ConditionMet = pLocal->GetSpeed() == Speed;
-
 		Pos = pLocal->GetAbsOrigin();
+
+		*FallDamage = std::max(0.0f, FallSpeed - 580.0f) * (100.0f / 420.0f) * GetInterfaces()->ConVar->FindVar("sv_falldamage_scale")->GetFloat();
+
 		i++;
 		if (i > 1000) break;
 	}
+
+	pLocal->RestoreData();
 
 	Globals->CurrentTime = OldCurrentTimeLoc;
 	Globals->FrameTime = OldFrameTimeLoc;
@@ -112,8 +133,6 @@ Vector Prediction::PredictPositionAtCondition(CUserCmd* Cmd, int Flag, float Spe
 	pLocal->CurrentCommand() = OldCurrentCommandLoc;
 
 	GetInterfaces()->MoveHelper->SetHost(nullptr);
-
-	InPrediction = false;
 
 	return Pos;
 }

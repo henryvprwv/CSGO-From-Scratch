@@ -9,7 +9,7 @@ void __fastcall CalcVMVHook(void* This, void* EDX, CEntity* Owner, Vector& EyePo
 	// 		QAngle recoilAngle = pCSPlayer->GetAimPunchAngle() * viewmodel_recoil.GetFloat() * VIEWMODEL_RECOIL_SCALE_MAGIC;
 	Vector RecoilAngle = Owner->GetAimPunch() * GetInterfaces()->ConVar->FindVar("viewmodel_recoil")->GetFloat() * 0.325f * 2;
 	 
-	auto NewEyeAngles = EyeAngles - RecoilAngle;
+	Vector NewEyeAngles = EyeAngles - RecoilAngle;
 
-	return CalcVMVHookOriginal(This, Owner, EyePosition, NewEyeAngles);
+	return CalcVMVOriginal(This, Owner, EyePosition, NewEyeAngles);
 }

@@ -71,7 +71,7 @@ void CheatManager::OnCMPrePrediction(CUserCmd* Cmd, CEntity* pLocal)
 
 void CheatManager::OnCreateMove(CUserCmd* Cmd)
 {
-	auto pLocal = CEntity::GetLocalPlayer();
+	CEntity* pLocal = CEntity::GetLocalPlayer();
 	if (!pLocal) return;
 
 	this->OnCMPrePrediction(Cmd, pLocal);
@@ -80,11 +80,11 @@ void CheatManager::OnCreateMove(CUserCmd* Cmd)
 
 	if (pLocal->IsAlive())
 	{
-		GetMovement()->OnCreateMove(Cmd);
+		GetPrediction()->OnCreateMove(Cmd);
 		GetAim()->OnCreateMove(Cmd);
 		GetMisc()->OnCreateMove(Cmd);
 		GetKeybindManager()->OnCreateMove();
-		GetVisuals()->OnCreateMove(Cmd);
+		GetMovement()->OnCreateMove(Cmd);
 	}
 
 	GetPrediction()->End();

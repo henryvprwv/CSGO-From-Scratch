@@ -20,18 +20,18 @@ void PrintSuccess(const char* InterfaceName, T Address)
 template <typename T>
 T* GetInterface(const char* InterfaceName, const char* ModuleName)
 {
-	const auto Handle = GetModuleHandleA(ModuleName);
+	const HMODULE Handle = GetModuleHandleA(ModuleName);
 
 	if (!Handle) return nullptr;
 
-	const auto FunctionAddress = GetProcAddress(Handle, "CreateInterface");
+	const FARPROC FunctionAddress = GetProcAddress(Handle, "CreateInterface");
 
 	if (!FunctionAddress) return nullptr;
 
 	using CreateInterfaceFn = T* (*)(const char*, int*);
-	const auto CreateInterface = reinterpret_cast<CreateInterfaceFn>(FunctionAddress);
+	const CreateInterfaceFn CreateInterface = reinterpret_cast<CreateInterfaceFn>(FunctionAddress);
 
-	auto Result = CreateInterface(InterfaceName, nullptr);
+	T* Result = CreateInterface(InterfaceName, nullptr);
 
 	if (Result)
 		std::cout << "[Interfaces] " << InterfaceName << " Success @ " << std::hex << Result << "\n";
@@ -170,9 +170,9 @@ bool Interfaces::Setup()
 	Prediction = GetInterface<IPrediction>("VClientPrediction001", "client.dll");
 	if (!Prediction) return false;
 
-	auto PlayStepSoundAddress = GetMemory()->FindPattern("client.dll", "55 8B EC 8B 45 ? 81 EC ? ? ? ? 53 8B D9 56 57 85 C0");
+	uintptr_t PlayStepSoundAddress = GetMemory()->FindPattern("client.dll", "55 8B EC 8B 45 ? 81 EC ? ? ? ? 53 8B D9 56 57 85 C0");
 
-	const auto MHPointer = *reinterpret_cast<const std::uint32_t*>(PlayStepSoundAddress + 0x173);
+	const std::uint32_t MHPointer = *reinterpret_cast<const std::uint32_t*>(PlayStepSoundAddress + 0x173);
 
 	MoveHelper = *reinterpret_cast<IMoveHelper**>(static_cast<std::uintptr_t>(MHPointer));
 

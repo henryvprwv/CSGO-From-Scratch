@@ -17,6 +17,7 @@ Aim* GetAim()
 void Aim::OnCreateMove(CUserCmd* Cmd)
 {
 	this->TriggerBot(Cmd);
+	this->Aimbot(Cmd);
 	this->RecoilControl(Cmd);
 }
 
@@ -24,9 +25,9 @@ void Aim::TriggerBot(CUserCmd* Cmd)
 {
 	if (!(GetAsyncKeyState(VK_XBUTTON1) & 0x8000)) return;
 
-	auto pLocal = CEntity::GetLocalPlayer();
+	CEntity* pLocal = CEntity::GetLocalPlayer();
 
-	auto EyePos = pLocal->GetEyePosition();
+	Vector EyePos = pLocal->GetEyePosition();
 
 	switch (pLocal->GetActiveWeapon()->GetWeaponType())
 	{
@@ -53,7 +54,7 @@ void Aim::TriggerBot(CUserCmd* Cmd)
 	CGameTrace Trace;
 
 	GetInterfaces()->Trace->TraceRay(TraceRay, MASK_SHOT, &Filter, &Trace);
-	if (Trace.HitGroup == 0 || Trace.HitGroup == HITGROUP_GEAR || Trace.Ent->Immune()) return;
+	if (Trace.HitGroup == 0 || Trace.HitGroup == HITGROUP_GEAR || Trace.Ent->IsImmune()) return;
 
 	if (pLocal->GetSpeed() > 15.f)
 	{
@@ -72,13 +73,67 @@ void Aim::TriggerBot(CUserCmd* Cmd)
 
 void Aim::RecoilControl(CUserCmd* Cmd)
 {
-	auto pLocal = CEntity::GetLocalPlayer();
+	CEntity* pLocal = CEntity::GetLocalPlayer();
 
 	if (pLocal->GetActiveWeapon()->GetWeaponType() == WEAPONTYPE_SNIPER_RIFLE || pLocal->GetActiveWeapon()->GetWeaponType() == WEAPONTYPE_SHOTGUN) return;
 
-	auto FixedAngles = Cmd->ViewAngles - pLocal->GetAimPunch();
+	Vector FixedAngles = Cmd->ViewAngles - pLocal->GetAimPunch();
 	FixedAngles.Clamp();
 
 	Cmd->ViewAngles = FixedAngles;
 	//GetInterfaces()->Engine->SetViewAngles(FixedAngles);
+}
+
+void Aim::Aimbot(CUserCmd* Cmd)
+{
+	if (!(Cmd->Buttons & IN_ATTACK)) return;
+
+	CEntity* pLocal = CEntity::GetLocalPlayer();
+
+	CEntity* ActiveWeapon = pLocal->GetActiveWeapon();
+
+	switch (ActiveWeapon->GetWeaponType())
+	{
+	case WEAPONTYPE_KNIFE:
+	case WEAPONTYPE_C4:
+	case WEAPONTYPE_BREACHCHARGE:
+	case WEAPONTYPE_TASER:
+	case WEAPONTYPE_GRENADE:
+		return;
+	}
+
+	if (!ActiveWeapon->GetClip() || ActiveWeapon->GetWeaponType() == WEAPONTYPE_SNIPER_RIFLE && !pLocal->IsScoped()) return;
+
+	Vector AimAngle{};
+	float ClosestFov = 30;
+
+	for (int i = 1; i < 64; i++)
+	{
+		CEntity* Entity = GetInterfaces()->EntityList->GetClientEntity(i);
+		if (!Entity || Entity->IsDormant() || Entity->GetTeam() == pLocal->GetTeam() || !Entity->IsAlive() || Entity->IsImmune()) continue;
+
+		matrix3x4_t Bones[128];
+		Entity->SetupBones(Bones, 128, GetInterfaces()->GlobalVars->CurrentTime);
+
+		Vector EnemyHead = Bones[Entity->GetBone("head_0")].GetOrigin();
+
+		Ray TraceRay;
+		TraceRay.Init(pLocal->GetEyePosition(), EnemyHead);
+		CTraceFilter Filter{ pLocal };
+		CGameTrace Trace;
+		GetInterfaces()->Trace->TraceRay(TraceRay, MASK_SHOT, &Filter, &Trace);
+
+		if (Trace.DidHitWorld()) return;
+
+		Vector AngleToEnemy = (EnemyHead - pLocal->GetEyePosition()).ToAngle() - Cmd->ViewAngles;
+
+		float Fov = std::hypot(AngleToEnemy.X,  AngleToEnemy.Y);
+		if (Fov < ClosestFov)
+		{
+			ClosestFov = Fov;
+			AimAngle = AngleToEnemy;
+		}
+	}
+
+	Cmd->ViewAngles = Cmd->ViewAngles + AimAngle;
 }

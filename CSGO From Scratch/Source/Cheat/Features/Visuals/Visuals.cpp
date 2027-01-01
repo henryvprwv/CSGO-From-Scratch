@@ -19,11 +19,6 @@ void Visuals::OnPaintTraverse()
 	this->DrawImpactPos();
 }
 
-void Visuals::OnCreateMove(CUserCmd* Cmd)
-{
-	this->ImpactPos = GetPrediction()->PredictPositionAtCondition(Cmd, FL_ONGROUND, -1.f);
-}
-
 std::pair <const char*, const char*> BoneConnections[] 
 {
 	{ "head_0", "neck_0"}, // neck
@@ -47,18 +42,18 @@ void Visuals::ESP()
 {
 	if (!GetInterfaces()->Engine->IsInGame()) return;
 
-	auto I = GetInterfaces();
+	Interfaces* I = GetInterfaces();
 
-	auto pLocal = CEntity::GetLocalPlayer();
+	CEntity* pLocal = CEntity::GetLocalPlayer();
 
-	auto LocalPos = pLocal->GetAbsOrigin();
+	Vector LocalPos = pLocal->GetAbsOrigin();
 
 	for (int i = 1; i < 64; i++)
 	{
-		auto Entity = I->EntityList->GetClientEntity(i);
+		CEntity* Entity = I->EntityList->GetClientEntity(i);
 		if (!Entity || !Entity->IsAlive() || Entity == pLocal || Entity->GetTeam() == pLocal->GetTeam() || Entity->IsDormant()) continue;
 
-		auto EntityFeetPos = Entity->GetAbsOrigin();
+		Vector EntityFeetPos = Entity->GetAbsOrigin();
 
 		Vector FeetScreenPos;
 		if (I->DebugOverlay->ScreenPosition(EntityFeetPos, FeetScreenPos)) continue; // returns true if pos is out of fov
@@ -70,9 +65,9 @@ void Visuals::ESP()
 		I->Surface->DrawLine(W / 2, H, FeetScreenPos.X, FeetScreenPos.Y);
 
 		matrix3x4_t Bones[128];
-		Entity->SetupBones(Bones, 128, I->GlobalVars->CurrentTime);
+		Entity->SetupBones(Bones, 128, GetInterfaces()->GlobalVars->CurrentTime);
 
-		auto HeadPos = Bones[8].GetOrigin();
+		Vector HeadPos = Bones[8].GetOrigin();
 		HeadPos.Z += 10.f;
 		Vector HeadScreenPos;
 		I->DebugOverlay->ScreenPosition(HeadPos, HeadScreenPos);
@@ -91,11 +86,11 @@ void Visuals::ESP()
 
 		I->Surface->DrawSetColor(Color::White);
 
-		for (const auto& [A, B] : BoneConnections) {
+		for (const std::pair<const char*, const char*>& Connection : BoneConnections) {
 			Vector ScreenPosA;
-			if (I->DebugOverlay->ScreenPosition(Bones[Entity->GetBone(A)].GetOrigin(), ScreenPosA)) continue;
+			if (I->DebugOverlay->ScreenPosition(Bones[Entity->GetBone(Connection.first)].GetOrigin(), ScreenPosA)) continue;
 			Vector ScreenPosB;								  
-			if (I->DebugOverlay->ScreenPosition(Bones[Entity->GetBone(B)].GetOrigin(), ScreenPosB)) continue;
+			if (I->DebugOverlay->ScreenPosition(Bones[Entity->GetBone(Connection.second)].GetOrigin(), ScreenPosB)) continue;
 		
 			I->Surface->DrawLine(ScreenPosA, ScreenPosB);
 		}
@@ -109,78 +104,75 @@ void Visuals::BombInfo()
 
 	CEntity* pLocal = CEntity::GetLocalPlayer();
 
-	if (BombIndex == -1)
+	for (int i = 64; i < 1028; i++)
 	{
-		for (int i = 64; i < 1028; i++)
+		CEntity* Entity = GetInterfaces()->EntityList->GetClientEntity(i);
+
+		if (!Entity || Entity->GetClientClass()->ClassID != CClientClass::CPlantedC4) continue;
+
+		CEntity* Bomb = Entity;
+
+		if (!Bomb->IsTicking()) continue;
+
+		Vector Pos = Bomb->GetAbsOrigin();
+		float BlowTime = Bomb->BlowTime();
+		int Site = Bomb->BombSite();
+
+		Vector BombScreenPos;
+		if (GetInterfaces()->DebugOverlay->ScreenPosition(Pos, BombScreenPos)) continue;
+
+		float TimeLeft = BlowTime - GetInterfaces()->GlobalVars->CurrentTime;
+
+		std::wstring TimeLeftStr = std::format(L"{:.1f}", TimeLeft);
+
+		Color TimeClr = Color::White;
+
+		CEntity* Defuser = GetInterfaces()->EntityList->GetClientEntityFromHandle(Bomb->GetDefuser());
+
+		bool CanDefuse;
+
+		if (Defuser)
 		{
-			CEntity* Entity = GetInterfaces()->EntityList->GetClientEntity(i);
-
-			if (!Entity || Entity->GetClientClass()->ClassID != CClientClass::CPlantedC4) continue;
-
-			CEntity* Bomb = Entity;
-
-			if (!Bomb->IsTicking()) continue;
-
-			Vector Pos = Bomb->GetAbsOrigin();
-			float BlowTime = Bomb->BlowTime();
-			int Site = Bomb->BombSite();
-
-			Vector BombScreenPos;
-			if (GetInterfaces()->DebugOverlay->ScreenPosition(Pos, BombScreenPos)) continue;
-
-			float TimeLeft = BlowTime - GetInterfaces()->GlobalVars->CurrentTime;
-
-			std::wstring TimeLeftStr = std::format(L"{:.1f}", TimeLeft);
-
-			Color TimeClr = Color::White;
-
-			auto* Defuser = GetInterfaces()->EntityList->GetClientEntityFromHandle(Bomb->GetDefuser());
-
-			bool CanDefuse;
-
-			if (Defuser)
-			{
-				CanDefuse = Bomb->DefuseEndTime() <= BlowTime;
-			}
-			else
-			{
-				float DefuseTime = 5.f;
-
-				if (pLocal->GetTeam() == 3 && !pLocal->HasDefuseKit())
-					DefuseTime = 10.f;
-
-				CanDefuse = TimeLeft >= DefuseTime;
-			}
-
-			if (pLocal->GetTeam() == 3) TimeClr = CanDefuse ? Color::Green : Color::Red;
-			else if (pLocal->GetTeam() == 2)  TimeClr = CanDefuse ? Color::Red : Color::Green;
-
-			if (TimeLeft >= 0) GetInterfaces()->Surface->DrawPrintText(BombScreenPos, TimeLeftStr, TimeClr);
-
-			std::wstring SiteStr = L"B";
-			if (Site != 1) SiteStr = L"A";
-
-			GetInterfaces()->Surface->DrawPrintText({ BombScreenPos.X, BombScreenPos.Y + 15, 0 }, SiteStr);
+			CanDefuse = Bomb->DefuseEndTime() <= BlowTime;
 		}
+		else
+		{
+			float DefuseTime = 5.f;
+
+			if (pLocal->GetTeam() == 3 && !pLocal->HasDefuseKit())
+				DefuseTime = 10.f;
+
+			CanDefuse = TimeLeft >= DefuseTime;
+		}
+
+		if (pLocal->GetTeam() == 3) TimeClr = CanDefuse ? Color::Green : Color::Red;
+		else if (pLocal->GetTeam() == 2)  TimeClr = CanDefuse ? Color::Red : Color::Green;
+
+		if (TimeLeft >= 0) GetInterfaces()->Surface->DrawPrintText(BombScreenPos, TimeLeftStr, TimeClr);
+
+		std::wstring SiteStr = L"B";
+		if (Site != 1) SiteStr = L"A";
+
+		GetInterfaces()->Surface->DrawPrintText({ BombScreenPos.X, BombScreenPos.Y + 15, 0 }, SiteStr);
 	}
 }
 
 void Visuals::DrawImpactPos()
 {
-	auto* Local = CEntity::GetLocalPlayer();
-	if (!Local || !Local->IsAlive())
+	CEntity* pLocal = CEntity::GetLocalPlayer();
+	if (!pLocal || !pLocal->IsAlive())
 		return;
 
-	const auto MoveType = Local->GetMoveType();
-	if ((Local->GetFlags() & FL_ONGROUND) || MoveType == MOVETYPE_LADDER || MoveType == MOVETYPE_NOCLIP)
+	const int MoveType = pLocal->GetMoveType();
+	if ((pLocal->GetFlags() & FL_ONGROUND) || MoveType == MOVETYPE_LADDER || MoveType == MOVETYPE_NOCLIP)
 		return;
 
-	auto* I = GetInterfaces();
+	Interfaces* I = GetInterfaces();
 
-	auto Pos = ImpactPos;
+	Vector Pos = GetPrediction()->GetPredictedLandingPos();
 
-	const Vector Min = Pos + Local->GetCollisionMins();
-	const Vector Max = Pos + Local->GetCollisionMaxs();
+	const Vector Min = Pos + pLocal->GetCollisionMins();
+	const Vector Max = Pos + pLocal->GetCollisionMaxs();
 
 	Vector Screen[8];
 
@@ -204,8 +196,15 @@ void Visuals::DrawImpactPos()
 
 	I->Surface->DrawSetColor(Color::White);
 
-	for (const auto& Edge : Edges)
+	for (const int (&Edge)[2] : Edges)
 		I->Surface->DrawLine(Screen[Edge[0]], Screen[Edge[1]]);
+
+	float FallDamage = GetPrediction()->GetPredictedFallDamage();
+	Color DmgClr = { 255, 185, 0, 255};
+	if (FallDamage >= pLocal->GetHealth()) DmgClr = Color::Red;
+	if (FallDamage <= 0) DmgClr = Color::Green;
+
+	I->Surface->DrawPrintText(Screen[7] + Vector{ 10, 0, 0 }, std::format(L"{:.1f}", FallDamage), DmgClr);
 }
 
 /*

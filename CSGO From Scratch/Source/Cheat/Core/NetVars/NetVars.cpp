@@ -33,7 +33,7 @@ void Netvars::Dump(const std::string_view Base, CRecvTable* Table, const std::ui
 	}
 
 	// loop through props
-	for (auto I = 0; I < Table->Count; ++I) {
+	for (int I = 0; I < Table->Count; ++I) {
 		const CRecvProp* Prop = &Table->Props[I];
 
 		if (!Prop)

@@ -218,6 +218,7 @@
     <ClInclude Include="Source\Cheat\Utility\Memory\Memory.h" />
     <ClInclude Include="Source\Cheat\Volvo\Classes\CClientClass.h" />
     <ClInclude Include="Source\Cheat\Volvo\Classes\CMoveData.h" />
+    <ClInclude Include="Source\Cheat\Features\Prediction\PredictionCopy.h" />
     <ClInclude Include="Source\Cheat\Volvo\Classes\CRecvTable.h" />
     <ClInclude Include="Source\Cheat\Volvo\Classes\CUserCmd.h" />
     <ClInclude Include="Source\Cheat\Volvo\Classes\CViewSetup.h" />

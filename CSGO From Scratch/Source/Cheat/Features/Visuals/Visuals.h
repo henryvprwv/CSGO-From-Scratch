@@ -8,7 +8,6 @@ public:
 	void OnPaintTraverse();
 	void OnCreateMove(CUserCmd* Cmd);
 
-	Vector ImpactPos{};
 private:
 	void ESP();
 	void BombInfo();

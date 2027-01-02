@@ -167,9 +167,19 @@ public:
 		 return GetMemory()->Call<int>(this, 468, ViewModel);
 	 }
 
+	 float GetSpread() noexcept
+	 {
+		 return GetMemory()->Call<float>(this, 453);
+	 }
+
      int GetWeaponType() noexcept
 	 {
 		 return GetMemory()->Call<int>(this, 455);
+	 }
+
+	 float GetInaccuracy() noexcept
+	 {
+		 return GetMemory()->Call<float>(this, 484);
 	 }
 
 	static CEntity* GetLocalPlayer() noexcept;

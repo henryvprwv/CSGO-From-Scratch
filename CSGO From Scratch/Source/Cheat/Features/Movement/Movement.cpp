@@ -142,10 +142,8 @@ void Movement::QuickStop(CUserCmd* Cmd, bool ShouldStopNow)
 	Direction.Y -= Cmd->ViewAngles.Y;
 
 	Vector FinalDir;
-	FinalDir.X = std::cos(Direction.X * (std::numbers::pi_v<float> / 180.0f)) *
-		std::cos(Direction.Y * (std::numbers::pi_v<float> / 180.0f));
-	FinalDir.Y = std::cos(Direction.X * (std::numbers::pi_v<float> / 180.0f)) *
-		std::sin(Direction.Y * (std::numbers::pi_v<float> / 180.0f));
+	FinalDir.X = std::cos(Direction.X * DEG2RAD) * std::cos(Direction.Y * DEG2RAD);
+	FinalDir.Y = std::cos(Direction.X * DEG2RAD) * std::sin(Direction.Y * DEG2RAD);
 
 	FinalDir = FinalDir * -Speed;
 	

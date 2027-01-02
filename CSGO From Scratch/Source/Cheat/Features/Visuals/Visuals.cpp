@@ -4,7 +4,9 @@
 #include <Core/Interfaces/Interfaces.h>
 #include <Volvo/Classes/CClientClass.h>
 #include <Features/Prediction/Prediction.h>
+#include <cmath>
 #include <format>
+#include <numbers>
 
 Visuals* GetVisuals()
 {

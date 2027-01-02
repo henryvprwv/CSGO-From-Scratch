@@ -191,5 +191,8 @@ bool Interfaces::Setup()
 	SoundClient = GetInterface<void>("IEngineSoundClient003", "engine.dll");
 	if (!SoundClient) return false;
 
+	InputSystem = GetInterface<void>("InputSystemVersion001", "inputsystem.dll");
+	if (!InputSystem) return false;
+
 	return true;
 }

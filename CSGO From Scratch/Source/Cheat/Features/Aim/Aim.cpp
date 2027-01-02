@@ -123,9 +123,10 @@ void Aim::Aimbot(CUserCmd* Cmd)
 		CGameTrace Trace;
 		GetInterfaces()->Trace->TraceRay(TraceRay, MASK_SHOT, &Filter, &Trace);
 
-		if (Trace.DidHitWorld()) return;
+		if (Trace.DidHitWorld()) continue;
 
 		Vector AngleToEnemy = (EnemyHead - pLocal->GetEyePosition()).ToAngle() - Cmd->ViewAngles;
+		AngleToEnemy.Clamp();
 
 		float Fov = std::hypot(AngleToEnemy.X,  AngleToEnemy.Y);
 		if (Fov < ClosestFov)

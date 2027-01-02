@@ -17,6 +17,7 @@
 #include <Features/Misc/Misc.h>
 #include <Features/Prediction/Prediction.h>
 #include <Other/Keybinds/KeybindManager.h>
+#include <Other/Menu/Menu.h>
 
 CheatManager* GetCheatManager()
 {
@@ -102,4 +103,9 @@ void CheatManager::OnPaintTraverse(int VGUIPannel)
 void CheatManager::OnOverrideView(CViewSetup* ViewSetup)
 {
 	GetMisc()->OnOverrideView(ViewSetup);
+}
+
+void CheatManager::OnRender()
+{
+	GetMenu()->OnRender();
 }

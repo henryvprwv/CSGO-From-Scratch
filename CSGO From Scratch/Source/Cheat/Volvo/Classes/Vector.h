@@ -3,6 +3,9 @@
 #include <cmath>
 #include <numbers>
 
+constexpr float DEG2RAD = std::numbers::pi_v<float> / 180.0f;
+constexpr float RAD2DEG = 180.0f / std::numbers::pi_v<float>;
+
 struct Vector
 {
 	float X, Y, Z;
@@ -104,8 +107,8 @@ struct Vector
     Vector ToAngle() const noexcept
     {
         return {
-            std::atan2(-Z, std::hypot(X, Y)) * (180.0f / std::numbers::pi_v<float>),
-            std::atan2(Y, X) * (180.0f / std::numbers::pi_v<float>),
+            std::atan2(-Z, std::hypot(X, Y)) * RAD2DEG,
+            std::atan2(Y, X) * RAD2DEG,
             0.0f
         };
     }

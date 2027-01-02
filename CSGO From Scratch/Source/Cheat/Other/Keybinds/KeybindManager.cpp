@@ -1,5 +1,6 @@
 #include "KeybindManager.h"
 #include <Other/Config/Config.h>
+#include <Other/Menu/Menu.h>
 
 #include <Windows.h>
 
@@ -26,4 +27,12 @@ void KeybindManager::Update()
 		Config::Misc::ThirdpersonEnabled = !Config::Misc::ThirdpersonEnabled;
 
 	Was = Down;
+
+	static bool Was2 = false;
+	bool Down2 = (GetAsyncKeyState(VK_INSERT) & 0x8000) != 0;
+
+	if (Down2 && !Was2)
+		GetMenu()->IsOpen = !GetMenu()->IsOpen;
+
+	Was2 = Down2;
 }

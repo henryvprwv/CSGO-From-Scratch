@@ -41,6 +41,7 @@ public:
 	IPrediction* Prediction = nullptr;
 	IMoveHelper* MoveHelper = nullptr;
 	void* SoundClient = nullptr;
+	void* InputSystem = nullptr;
 };
 
 Interfaces* GetInterfaces();

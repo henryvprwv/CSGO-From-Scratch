@@ -13,6 +13,7 @@ public:
 	void OnCMPrePrediction(CUserCmd* Cmd, CEntity* pLocal);
 	void OnPaintTraverse(int VGUIPannel);
 	void OnOverrideView(CViewSetup* ViewSetup);
+	void OnRender();
 };
 
 CheatManager* GetCheatManager();

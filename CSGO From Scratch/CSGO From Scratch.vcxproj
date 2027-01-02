@@ -173,6 +173,7 @@
     <ClCompile Include="Source\Cheat\Core\Hooks\HookManager.cpp" />
     <ClCompile Include="Source\Cheat\Core\Hooks\Hooks\CalcViewModelView.cpp" />
     <ClCompile Include="Source\Cheat\Core\Hooks\Hooks\CreateMove.cpp" />
+    <ClCompile Include="Source\Cheat\Core\Hooks\Hooks\EmitSound.cpp" />
     <ClCompile Include="Source\Cheat\Core\Hooks\Hooks\OverrideView.cpp" />
     <ClCompile Include="Source\Cheat\Core\Hooks\Hooks\PaintTraverse.cpp" />
     <ClCompile Include="Source\Cheat\Core\Interfaces\Interfaces.cpp" />
@@ -202,6 +203,7 @@
     <ClInclude Include="Source\Cheat\Core\Hooks\HookManager.h" />
     <ClInclude Include="Source\Cheat\Core\Hooks\Hooks\CalcViewModelView.h" />
     <ClInclude Include="Source\Cheat\Core\Hooks\Hooks\CreateMove.h" />
+    <ClInclude Include="Source\Cheat\Core\Hooks\Hooks\EmitSound.h" />
     <ClInclude Include="Source\Cheat\Core\Hooks\Hooks\OverrideView.h" />
     <ClInclude Include="Source\Cheat\Core\Hooks\Hooks\PaintTraverse.h" />
     <ClInclude Include="Source\Cheat\Core\Interfaces\Interfaces.h" />

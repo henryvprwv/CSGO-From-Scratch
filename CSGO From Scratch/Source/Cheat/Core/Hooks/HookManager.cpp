@@ -7,6 +7,7 @@
 #include "Hooks/PaintTraverse.h"
 #include "Hooks/OverrideView.h"
 #include "Hooks/CalcViewModelView.h"
+#include "Hooks/EmitSound.h"
 #include <iostream>
 
 HookManager* GetHookManager()
@@ -22,6 +23,7 @@ bool HookManager::OnInit()
         {"OverrideView", GetMemory()->Get(GetInterfaces()->ClientModeS, 18), reinterpret_cast<LPVOID>(&OverrideViewHook), reinterpret_cast<LPVOID*>(&OverrideViewOriginal)},
         {"PaintTraverse", GetMemory()->Get(GetInterfaces()->Panel, 41), reinterpret_cast<LPVOID>(&PaintTraverseHook), reinterpret_cast<LPVOID*>(&PaintTraverseOriginal)},
         {"CalcViewModelView",reinterpret_cast<LPVOID>(GetMemory()->FindPattern("client.dll", "55 8B EC 83 EC ? 56 57 8B 7D ? 8B F1 85 FF 0F 84 ? ? ? ? ? ? 8B CF")), reinterpret_cast<LPVOID>(&CalcVMVHook), reinterpret_cast<LPVOID*>(&CalcVMVOriginal)},
+        {"EmitSound", reinterpret_cast<LPVOID>(GetMemory()->Get(GetInterfaces()->SoundClient, 5)), reinterpret_cast<LPVOID>(&EmitSoundHook), reinterpret_cast<LPVOID*>(&EmitSoundOriginal)}
     };
 
     for (HookData& Hook : Hooks)

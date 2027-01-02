@@ -64,6 +64,8 @@ void Prediction::End()
 
 	pLocal->CurrentCommand() = OldCurrentCommand;
 
+	InPrediction = false;
+
 	GetInterfaces()->MoveHelper->SetHost(nullptr);
 }
 
@@ -76,6 +78,8 @@ Vector Prediction::PredictLandingPosition(CUserCmd* Cmd, float* FallDamage)
 {
 	CUserCmd CmdCpyLoc = *Cmd;
 	CMoveData MoveLoc = {};
+
+	SupressSounds = true;
 
 	CEntity* pLocal = CEntity::GetLocalPlayer();
 	if (!pLocal->IsAlive() || pLocal->GetMoveType() & (MOVETYPE_LADDER | MOVETYPE_NOCLIP)) return {};
@@ -133,6 +137,8 @@ Vector Prediction::PredictLandingPosition(CUserCmd* Cmd, float* FallDamage)
 	pLocal->CurrentCommand() = OldCurrentCommandLoc;
 
 	GetInterfaces()->MoveHelper->SetHost(nullptr);
+
+	SupressSounds = false;
 
 	return Pos;
 }

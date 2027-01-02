@@ -44,4 +44,9 @@ public:
 	{
 		return GetMemory()->Call<bool>(this, 26);
 	}
+
+	void ClientCmd_Unrestricted(const char* Command, bool FromConsoleOrKeybind = false) noexcept
+	{
+		return GetMemory()->Call<void>(this, 114, Command, FromConsoleOrKeybind);
+	}
 };

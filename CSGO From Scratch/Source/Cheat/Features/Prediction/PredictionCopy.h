@@ -2,7 +2,7 @@
 
 #include <span>
 
-class optimized_datamap_t;
+struct optimized_datamap_t;
 
 struct datamap_t
 {

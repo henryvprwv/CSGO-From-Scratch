@@ -40,6 +40,7 @@ public:
 	CSGameMovement* Movement = nullptr;
 	IPrediction* Prediction = nullptr;
 	IMoveHelper* MoveHelper = nullptr;
+	void* SoundClient = nullptr;
 };
 
 Interfaces* GetInterfaces();

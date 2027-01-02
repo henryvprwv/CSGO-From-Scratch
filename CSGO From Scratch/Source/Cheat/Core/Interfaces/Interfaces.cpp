@@ -175,7 +175,6 @@ bool Interfaces::Setup()
 	const std::uint32_t MHPointer = *reinterpret_cast<const std::uint32_t*>(PlayStepSoundAddress + 0x173);
 
 	MoveHelper = *reinterpret_cast<IMoveHelper**>(static_cast<std::uintptr_t>(MHPointer));
-
 	if (!MoveHelper) return false;
 
 	/*
@@ -188,6 +187,9 @@ bool Interfaces::Setup()
 
 	offset is 101B30D3 - 101B2F60 = 173
 	*/
+
+	SoundClient = GetInterface<void>("IEngineSoundClient003", "engine.dll");
+	if (!SoundClient) return false;
 
 	return true;
 }

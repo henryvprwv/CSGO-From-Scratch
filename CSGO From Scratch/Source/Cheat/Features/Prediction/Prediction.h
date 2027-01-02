@@ -20,6 +20,8 @@ public:
 	Vector GetPredictedLandingPos() { return this->PredictedLandingPos; };
 	float GetPredictedFallDamage() { return this->PredictedFallDamage; };
 
+	bool ShouldSupressSounds() { return this->SupressSounds; };
+
 	Vector PredictLandingPosition(CUserCmd* Cmd, float* FallDamage);
 private:
 	CUserCmd CmdCpy{};
@@ -35,6 +37,7 @@ private:
 	float PredictedFallDamage{};
 
 	bool InPrediction{};
+	bool SupressSounds{};
 };
 
 Prediction* GetPrediction();

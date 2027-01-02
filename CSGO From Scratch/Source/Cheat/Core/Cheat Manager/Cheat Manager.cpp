@@ -74,20 +74,21 @@ void CheatManager::OnCreateMove(CUserCmd* Cmd)
 	CEntity* pLocal = CEntity::GetLocalPlayer();
 	if (!pLocal) return;
 
-	this->OnCMPrePrediction(Cmd, pLocal);
-
-	GetPrediction()->Start(Cmd);
-
 	if (pLocal->IsAlive())
 	{
+		this->OnCMPrePrediction(Cmd, pLocal);
+
+		GetPrediction()->Start(Cmd);
+
 		GetPrediction()->OnCreateMove(Cmd);
 		GetAim()->OnCreateMove(Cmd);
 		GetMisc()->OnCreateMove(Cmd);
 		GetKeybindManager()->OnCreateMove();
 		GetMovement()->OnCreateMove(Cmd);
+
+		GetPrediction()->End();
 	}
 
-	GetPrediction()->End();
 }
 
 void CheatManager::OnPaintTraverse(int VGUIPannel)
